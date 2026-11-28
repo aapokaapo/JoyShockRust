@@ -112,3 +112,9 @@ IPC. HID report processing uses resolved gates, settings and bitsets.
 - Release held virtual inputs on disconnect or controller switch and close old devices before opening replacements.
 - Keep controller selection independent of the active profile. A session uses one physical controller.
 - Keep the virtual devices outside physical discovery. Apply game visibility policies separately from the input loop.
+
+## Other platforms
+
+The bridge is Linux-only today. The proposed split into a platform-neutral
+bridge library and per-OS backends for Windows and macOS is described in
+[Platform architecture](docs/PLATFORM_ARCHITECTURE.md).
