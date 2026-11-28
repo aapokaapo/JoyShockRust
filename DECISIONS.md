@@ -21,6 +21,16 @@ preview expiry stay with the bridge. Legacy TOML shapes and field
 precedence, status ordering, socket paths and request sizes retain
 their existing contracts. [IPC codecs](crates/joyshockrust-ipc/src)
 
+## Proposed: platform-neutral bridge and per-OS backends
+
+2026-11-28. Proposed, not yet accepted. Extract the session loop body,
+command handling, status, preview and calibration leases from
+`joyshockrust-linux` into a `joyshockrust-bridge` library driven as a
+sans-IO state machine. Each OS crate (`-linux`, `-windows`, `-macos`) keeps
+discovery, device handles, its own wait loop, output devices and service
+glue. Evdev key names stay the canonical profile vocabulary. IPC gains a
+transport trait with Windows named pipes. [Platform architecture](docs/PLATFORM_ARCHITECTURE.md)
+
 ## Portable pointer and virtual gamepad processing
 
 2026-11-26. `PointerMotion` owns gyro and Flick Stick state and returns
