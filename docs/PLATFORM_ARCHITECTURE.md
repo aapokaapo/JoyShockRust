@@ -119,7 +119,7 @@ static dispatch so the report path stays monomorphic and allocation-free:
 |---|---|---|---|---|
 | `Controller` | Nonblocking report read, `get_feature`, `write_output`, `identity()` | hidraw `File` | HID handle | `IOHIDDevice` |
 | `Discovery` | Enumerate candidates, hotplug events, inventory snapshots | udev | `CM_Register_Notification` + HID enumeration | `IOHIDManager` matching callbacks |
-| `GamepadSink` | Accept `mapping::GamepadChanges`, expose feedback requests | uinput | optional VIIPER client | none at first |
+| `GamepadSink` | Accept `mapping::GamepadChanges`, expose feedback requests | uinput | optional ViGEmBus (VIIPER as fallback) | none at first |
 | `KeyboardMouseSink` | Accept `mapping::keyboard::Event` batches | uinput | `SendInput` | `CGEventPost` |
 | `Feedback` | Turn rumble and cue requests into controller output | evdev FF on the physical node | output report via `input::output` | output report via `input::output` |
 | `HapticsAudio` (optional) | PCM haptics over USB audio | ALSA | WASAPI | Core Audio |
@@ -217,47 +217,50 @@ Each is a binary crate with the same CLI surface (the CLI parser moves to
 | HID | `windows` crate: `SetupDi`/`CM_Get_Device_Interface_List`, `CreateFile`, overlapped `ReadFile`, `HidD_GetFeature`/`HidD_SetOutputReport` | `hidapi` is an alternative; native gives overlapped I/O for the wait loop |
 | Bluetooth full mode | Read feature report `0x05` as on Linux to switch to report `0x31` | *Unverified* on the Windows BT HID stack |
 | Keyboard and mouse | `SendInput` with scan codes and relative `MOUSEEVENTF_MOVE` | *Unverified*: whether "Enhance pointer precision" alters relative deltas for games using raw input |
-| Virtual gamepad | Optional `viiper` feature using the VIIPER client (Xbox 360 or DualSense target) | See [Windows virtual gamepad](#windows-virtual-gamepad). Keyboard and mouse first |
+| Virtual gamepad | Optional `vigem` feature using ViGEmBus (Xbox 360 target) | See [Windows virtual gamepad](#windows-virtual-gamepad). Keyboard and mouse first |
 | Visibility | Document HidHide as an optional user-installed tool | Steam and games can read the physical DualSense directly, the same double-input problem as Linux |
 | Service | Per-user logon task or `HKCU\...\Run`, **not** a Windows service | Services run in session 0 and cannot inject input into the user's desktop |
 | Unsafe code | `#[allow(unsafe_code)]` only in an `ffi` module with documented invariants, as `hidraw.rs` does today | Workspace lint stays `forbid` elsewhere |
 
 #### Windows virtual gamepad
 
-ViGEmBus is not an option: it was archived upstream in November 2023 at
-1.22.0 and gets no fixes. Windows has no supported user-mode API for
-creating a game controller, so every option ships or depends on a driver.
-Options checked on 2026-11-28:
+Windows has no supported user-mode API for creating a game controller, so
+every option ships or depends on a driver. The decision is to use
+**ViGEmBus**. It is archived upstream (November 2023, 1.22.0) and gets no
+fixes, but its signed driver is already installed on many gaming PCs, it
+is proven with XInput games, and its per-report cost is small (about
+17 µs reported). Options checked on 2026-11-28:
 
 | Option | How it works | Devices | Licence and cost | Verdict |
 |---|---|---|---|---|
-| [VIIPER](https://github.com/Alia5/VIIPER) | User-space USB device emulation over USB/IP. On Windows it uses the [usbip-win2](https://github.com/vadimgrn/usbip-win2) kernel driver, which is attestation/WHLK signed through OSSign | Xbox 360, DualShock 4, DualSense and Edge, Switch 2 Pro, HID keyboard and mouse | Server GPL-3.0 as a separate process; MIT clients including the Rust [`viiper-client`](https://crates.io/crates/viiper-client) | **Recommended.** Signed driver, maintained, Rust client, output reports (rumble) come back to the client |
+| [ViGEmBus](https://github.com/nefarius/ViGEmBus) | KMDF bus driver, production-signed, used by DS4Windows and many other mappers | Xbox 360 (XInput), DualShock 4 | BSD-3-Clause; Rust client [`vigem-client`](https://crates.io/crates/vigem-client) | **Chosen** (decided 2026-11-28). Archived upstream in November 2023 at 1.22.0, but still the most widely installed and proven option |
+| [VIIPER](https://github.com/Alia5/VIIPER) | User-space USB device emulation over USB/IP. On Windows it uses the [usbip-win2](https://github.com/vadimgrn/usbip-win2) kernel driver, which is attestation/WHLK signed through OSSign | Xbox 360, DualShock 4, DualSense and Edge, Switch 2 Pro, HID keyboard and mouse | Server GPL-3.0 as a separate process; MIT clients including the Rust [`viiper-client`](https://crates.io/crates/viiper-client) | **Fallback.** Signed and maintained driver, Rust client, rumble back to the client, DualSense target. Pre-1.0 |
 | [libvirtualhid](https://github.com/lizardByte/libvirtualhid) (LizardByte) | UMDF2 driver on the Virtual HID Framework, with a broker service | Xbox One/Series (XInputHID), DualShock 4, DualSense, Switch Pro; no Xbox 360 | Library MIT, Windows driver source-available; Windows gamepads need a paid licence with an online check | Rejected: paid, online licence check, not open source |
 | [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro) | UMDF2 driver signed with a locally generated certificate | Very wide, Xbox through XInput, DualSense through HID | .NET SDK only | Rejected: installs a self-signed certificate into the machine root store; no C or Rust API |
 | [padbus](https://github.com/paulwongkwan/padbus) | Fork of the ViGEmBus kernel driver | Xbox 360, DualShock 4 | BSD-3-Clause | Rejected: single-maintainer fork without users, signing unclear |
 | [WinUHid](https://github.com/cgutman/WinUHid) | UMDF virtual HID framework (uhid-like) | Not documented yet | MIT | Watch: promising licence and design, too little documentation to rely on today |
 | Own driver | KMDF HID source driver on [VHF](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/virtual-hid-framework--vhf-) (kernel mode only per Microsoft) | Anything HID | Ours, but needs an EV certificate and attestation signing | Long-term fallback only: driver development and signing cost |
 
-Design consequences of choosing VIIPER:
+Design consequences:
 
-- `GamepadSink` gets a `viiper` implementation behind an optional cargo
-  feature. The bridge talks to a locally running VIIPER server over its
-  TCP API, so no GPL code is linked into JoyShockRust.
-- The loopback socket joins the Windows wait loop through
-  `WSAEventSelect`, so rumble output reports from the game arrive as
-  `GameFeedback` events on the session thread, the same as uinput FF on
-  Linux.
-- A DualSense target would let games use native DualSense features. Start
-  with the Xbox 360 target, which every XInput game accepts, and treat the
-  DualSense target as a later option.
-- VIIPER also runs on Linux over the kernel's USB/IP, which could later
-  provide the native DualSense emulation the product requirements list as
-  out of scope. Not part of this plan.
-- *Unverified*: VIIPER is still before 1.0, and its "well below 1 ms"
-  latency claim was measured by its author on one machine. Measure the
-  added latency per report against the current uinput path before
-  enabling it by default. Keep the sink trait narrow so the backend can be
-  swapped if VIIPER stalls.
+- `GamepadSink` gets a `vigem` implementation behind an optional cargo
+  feature, using the `vigem-client` crate (talks to the bus driver
+  directly, no `ViGEmClient.dll`). The user installs ViGEmBus themselves;
+  the bridge reports "ViGEmBus not installed" in status and keeps keyboard
+  and mouse output working without it.
+- Start with the Xbox 360 target, which every XInput game accepts. The
+  DualShock 4 target is a later option.
+- Rumble from games arrives as ViGEm notifications on a client thread.
+  Forward them over a bounded channel with an event handle that the
+  Windows wait loop includes, so they become `GameFeedback` events on the
+  session thread, the same as uinput FF on Linux.
+- *Unverified*: `vigem-client` maintenance state and DS4 notification
+  support; check before phase 5.
+- Because the driver gets no fixes, keep the sink trait narrow so
+  **VIIPER** can replace it without touching the bridge if a Windows
+  update breaks ViGEmBus. VIIPER would also add a DualSense target. Its
+  server is GPL-3.0 but runs as a separate process over TCP, so no GPL
+  code would be linked.
 
 **`joyshockrust-macos`**
 
@@ -322,7 +325,7 @@ must stay unchanged after every phase.
    macOS uses the Unix implementation with path sockets.
 5. **`joyshockrust-windows` MVP**: discovery, USB and BT reads, gyro mouse,
    keyboard and mouse mapping, profiles, CLI and status IPC. Then rumble and
-   adaptive triggers, then the optional VIIPER gamepad.
+   adaptive triggers, then the optional ViGEmBus gamepad.
 6. **`joyshockrust-macos` MVP** with the same scope, minus the virtual
    gamepad.
 7. **Desktop integration**: tray front ends, `ServiceControl`
@@ -336,8 +339,8 @@ decision about third-party drivers.
 
 1. Native Windows/IOKit APIs or `hidapi` for HID access. Native fits the
    single-owner wait loops better; `hidapi` is less code.
-2. Whether a user-installed USB/IP driver (usbip-win2 for VIIPER) is acceptable for a Windows
-   virtual gamepad, or keyboard and mouse only.
+2. Windows virtual gamepad driver: decided 2026-11-28, ViGEmBus with
+   VIIPER as fallback.
 3. Minimum OS versions (for example Windows 10 22H2, macOS 13).
 4. GTK editor on all platforms versus a separate UI later.
 5. Whether the new crates are developed in this workspace with CI on all
