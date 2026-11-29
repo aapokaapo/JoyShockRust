@@ -7,7 +7,10 @@ use joyshockrust_ipc::{
     RELOAD_SOCKET, STATUS_SOCKET,
     control::{ControlCommand, OutputTarget},
     inventory::{Access, Controller},
-    status::{Field, STATUS_VERSION, decode_profile_path, hidraw_device_name},
+    status::{
+        self, Battery, ControllerState, Field, NONE, ProfileSource, STATUS_VERSION,
+        decode_profile_path, hidraw_device_name,
+    },
     stream::{self, Stamp, Topic},
     unix::{
         ControlClient,
@@ -63,25 +66,24 @@ struct Status {
 impl Status {
     fn parse(reply: &str) -> Option<Self> {
         let raw_field = |key: Field| key.value(reply);
-        let field = |key| raw_field(key).filter(|&value| value != "none");
+        let field = |key| raw_field(key).filter(|&value| value != NONE);
         if field(Field::Version) != Some(STATUS_VERSION) {
             return None;
         }
-        let connected = match field(Field::Controller)? {
-            "connected" => true,
-            "waiting" => false,
-            _ => return None,
+        let connected =
+            ControllerState::parse(field(Field::Controller)?)? == ControllerState::Connected;
+        let model = match field(Field::Model).and_then(status::Model::parse) {
+            Some(status::Model::DualSense) => "DualSense",
+            Some(status::Model::DualSenseEdge) => "DualSense Edge",
+            Some(status::Model::Unknown) | None => "Controller",
         };
-        let model = match field(Field::Model) {
-            Some("dualsense") => "DualSense",
-            Some("dualsense_edge") => "DualSense Edge",
-            _ => "Controller",
-        };
-        let transport = field(Field::Transport).filter(|_| connected);
+        let transport = field(Field::Transport)
+            .and_then(status::Transport::parse)
+            .filter(|_| connected);
         let connection_icon = match transport {
-            Some("usb") => "drive-harddisk-usb-symbolic",
-            Some("bluetooth") => "bluetooth-symbolic",
-            _ => "",
+            Some(status::Transport::Usb) => "drive-harddisk-usb-symbolic",
+            Some(status::Transport::Bluetooth) => "bluetooth-symbolic",
+            Some(status::Transport::Unknown) | None => "",
         };
         let controller = if connected {
             model
@@ -94,8 +96,11 @@ impl Status {
             .and_then(|value| value.parse::<f64>().ok())
             .filter(|value| value.is_finite() && *value >= 0.0)
             .map_or_else(|| "—".into(), |rate| format!("{rate:.1} Hz"));
-        let battery = match field(Field::BatteryState).filter(|_| transport == Some("bluetooth")) {
-            Some("discharging") => Some(
+        let battery = match field(Field::BatteryState)
+            .and_then(Battery::parse)
+            .filter(|_| transport == Some(status::Transport::Bluetooth))
+        {
+            Some(Battery::Discharging) => Some(
                 field(Field::BatteryPercent)
                     .and_then(|value| value.parse::<u8>().ok())
                     .filter(|&value| value <= 100)
@@ -107,16 +112,16 @@ impl Status {
                         },
                     ),
             ),
-            Some("charging") => Some("🔋⚡".into()),
-            Some("full") => Some("🔋".into()),
-            Some("not_charging") => Some("🔋⏸".into()),
-            _ => None,
+            Some(Battery::Charging) => Some("🔋⚡".into()),
+            Some(Battery::Full) => Some("🔋".into()),
+            Some(Battery::NotCharging) => Some("🔋⏸".into()),
+            Some(Battery::Unknown) | None => None,
         };
-        let fallback_profile = match field(Field::ProfileSource) {
-            Some("loaded") => "Loaded profile",
-            Some("startup") => "Startup profile",
-            Some("command_line") => "Command-line mappings",
-            _ => "Default mappings",
+        let fallback_profile = match field(Field::ProfileSource).and_then(ProfileSource::parse) {
+            Some(ProfileSource::Loaded) => "Loaded profile",
+            Some(ProfileSource::Startup) => "Startup profile",
+            Some(ProfileSource::CommandLine) => "Command-line mappings",
+            Some(ProfileSource::Defaults) | None => "Default mappings",
         };
         let profile = raw_field(Field::ProfileName)
             .filter(|name| !name.is_empty())

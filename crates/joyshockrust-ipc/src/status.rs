@@ -63,6 +63,85 @@ status_fields! {
     TouchContacts => "touch_contacts",
 }
 
+/// Written for a field whose value is absent, such as `model` while waiting.
+pub const NONE: &str = "none";
+
+// One list defines both directions of each value's wire name, so the bridge
+// that writes a snapshot and the clients that read it cannot drift apart.
+macro_rules! status_values {
+    ($(
+        $(#[$meta:meta])*
+        $enum:ident { $($(#[$variant_meta:meta])* $variant:ident => $name:literal),+ $(,)? }
+    )+) => {$(
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $enum { $($(#[$variant_meta])* $variant,)+ }
+
+        impl $enum {
+            pub const ALL: &[Self] = &[$(Self::$variant,)+];
+
+            pub const fn name(self) -> &'static str {
+                match self { $(Self::$variant => $name,)+ }
+            }
+
+            pub fn parse(value: &str) -> Option<Self> {
+                match value {
+                    $($name => Some(Self::$variant),)+
+                    _ => None,
+                }
+            }
+        }
+
+        impl Display for $enum {
+            fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str(self.name())
+            }
+        }
+    )+};
+}
+
+status_values! {
+    /// Value of [`Field::Controller`].
+    ControllerState {
+        Connected => "connected",
+        Waiting => "waiting",
+    }
+
+    /// Value of [`Field::Model`]. The profile's `selected_model` uses its own
+    /// kebab-case names (`dualsense-edge`), which are a separate contract.
+    Model {
+        DualSense => "dualsense",
+        DualSenseEdge => "dualsense_edge",
+        Unknown => "unknown",
+    }
+
+    /// Value of [`Field::Transport`].
+    Transport {
+        Usb => "usb",
+        Bluetooth => "bluetooth",
+        Unknown => "unknown",
+    }
+
+    /// Value of [`Field::BatteryState`].
+    Battery {
+        Discharging => "discharging",
+        Charging => "charging",
+        Full => "full",
+        NotCharging => "not_charging",
+        Unknown => "unknown",
+    }
+
+    /// Value of [`Field::ProfileSource`].
+    #[derive(Default)]
+    ProfileSource {
+        #[default]
+        Defaults => "defaults",
+        CommandLine => "command_line",
+        Startup => "startup",
+        Loaded => "loaded",
+    }
+}
+
 impl Field {
     /// Look up the first occurrence, as the desktop clients have historically done.
     pub fn line_value(self, line: &str) -> Option<&str> {
@@ -117,6 +196,34 @@ mod tests {
         assert_eq!(Field::Version.value(snapshot), Some(STATUS_VERSION));
         assert_eq!(Field::ProfileName.value(snapshot), Some("a=b"));
         assert_eq!(Field::BatteryState.value(snapshot), None);
+    }
+
+    #[test]
+    fn status_values_round_trip_and_never_collide_with_none() {
+        fn check<T: Copy + PartialEq + std::fmt::Debug>(
+            all: &[T],
+            name: fn(T) -> &'static str,
+            parse: fn(&str) -> Option<T>,
+        ) {
+            for &value in all {
+                assert_eq!(parse(name(value)), Some(value));
+                assert_ne!(name(value), NONE);
+            }
+            assert_eq!(parse(NONE), None);
+        }
+        check(
+            ControllerState::ALL,
+            ControllerState::name,
+            ControllerState::parse,
+        );
+        check(Model::ALL, Model::name, Model::parse);
+        check(Transport::ALL, Transport::name, Transport::parse);
+        check(Battery::ALL, Battery::name, Battery::parse);
+        check(
+            ProfileSource::ALL,
+            ProfileSource::name,
+            ProfileSource::parse,
+        );
     }
 
     #[test]
