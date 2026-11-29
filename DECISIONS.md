@@ -21,6 +21,18 @@ preview expiry stay with the bridge. Legacy TOML shapes and field
 precedence, status ordering, socket paths and request sizes retain
 their existing contracts. [IPC codecs](crates/joyshockrust-ipc/src)
 
+## One definition for shared names and values
+
+2026-11-30. A name or value that two crates, or a crate and a file in
+`dist/`, must agree on is defined once in the lowest crate both already
+depend on, never in the planned `joyshockrust-bridge`, so the tray and
+editor need not depend on it. Wire values (status enums, `NONE`,
+`CLIENT_DEADLINE`, socket names) live in `ipc`; file names, paths,
+units, binaries, app IDs and profile keys in `config`; device timing
+in `input`. Files that cannot import a constant (`dist/`) are tied to
+it by a test. Frozen legacy spellings, such as the trigger stage specs
+the editor migrates from, stay literal. [Paths](crates/joyshockrust-config/src/paths.rs)
+
 ## Portable pointer and virtual gamepad processing
 
 2026-11-26. `PointerMotion` owns gyro and Flick Stick state and returns
