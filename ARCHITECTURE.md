@@ -43,7 +43,7 @@ open device handles and read settings. Force feedback and touchpad grabs
 share the evdev node lookup under the physical controller. Calibration
 persistence and PCM haptics use worker paths when needed. The steady-state report path avoids
 filesystem work, blocking IPC and shared configuration locks.
-[Command codec](crates/joyshockrust-ipc/src/control.rs) · [Discovery](crates/joyshockrust-linux/src/discovery.rs) · [Calibration storage](crates/joyshockrust-linux/src/calibration/gyro.rs) · [Haptics](crates/joyshockrust-linux/src/haptics.rs)
+[Command codec](crates/joyshockrust-ipc/src/control.rs) · [Discovery](crates/joyshockrust-linux/src/discovery.rs) · [Calibration storage](crates/joyshockrust-linux/src/calibration/gyro.rs) · [Haptics](crates/joyshockrust-linux/src/haptics.rs) · [Haptic cues](crates/joyshockrust-bridge/src/haptics.rs)
 
 The profile worker reads and compiles live profiles and persists the
 selected profile. The bridge applies a prepared profile between report
@@ -95,6 +95,7 @@ ordered stick history.
 | `joyshockrust-ipc` | Local status fields, typed telemetry, control, calibration session and controller inventory codecs, Unix clients and subscription transport. |
 | `joyshockrust-motion` | Deterministic calibration, gyro and fusion aim, Flick Stick composition, integer pointer motion and stick response. |
 | `joyshockrust-mapping` | Gamepad, keyboard and mouse routing, gesture deadlines, gyro activation, touch regions, layers and trigger stages. |
+| `joyshockrust-bridge` | Platform-independent bridge logic: controller identity, output switches, per-report gamepad controls, adaptive trigger and haptic output encoding, trigger travel previews, gyro bias sampling and benchmark statistics. |
 | `joyshockrust-linux` | CLI, udev/hidraw, session lifecycle, calibration session ownership, runtime profile activation, IPC dispatch at report boundaries, uinput event encoding and feedback. |
 | `joyshockrust-tray` | StatusNotifierItem, desktop lifecycle and calibration launch. |
 | `joyshockrust-editor` | GTK 4/libadwaita profile editing with `toml_edit`, live charts and Wayland calibration windows. |

@@ -23,7 +23,6 @@ mod status;
 mod status_updates;
 mod systemd;
 mod touchpad;
-mod trigger_travel;
 use hidraw::Identity;
 use joyshockrust_input::Transport;
 use joyshockrust_mapping::gyro_gate;
@@ -31,73 +30,16 @@ use std::ops::ControlFlow;
 fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     cli::run()
 }
-#[derive(Clone, Copy)]
-struct Emulation {
-    master: bool,
-    gyro_override: Option<bool>,
-}
-impl Default for Emulation {
-    fn default() -> Self {
-        Self {
-            master: true,
-            gyro_override: None,
-        }
+use joyshockrust_bridge::{emulation::Emulation, trigger_travel};
+
+fn publish_emulation(emulation: Emulation, status: Option<&status::StatusSocket>, gamepad: bool) {
+    if let Some(status) = status {
+        status.set_gamepad_enabled(gamepad);
+        status.set_gyro_override(emulation.gyro_override);
+        status.set_emulation_master(emulation.master);
     }
 }
-impl Emulation {
-    fn gamepad(self, selected: bool) -> bool {
-        self.master && selected
-    }
 
-    fn gyro(self, configured: Option<gyro_mouse::Options>) -> Option<gyro_mouse::Options> {
-        if !self.master {
-            return None;
-        }
-        match self.gyro_override {
-            Some(true) => Some(configured.unwrap_or_default()),
-            Some(false) => None,
-            None => configured,
-        }
-    }
-
-    fn changed(
-        self,
-        target: reload::OutputTarget,
-        enabled: bool,
-        gamepad: bool,
-    ) -> Option<(Self, bool)> {
-        use reload::OutputTarget;
-        if !self.master && target != OutputTarget::Master {
-            return None;
-        }
-        let (gamepad, gyro_override) = match target {
-            OutputTarget::Gamepad => (enabled, self.gyro_override),
-            OutputTarget::GyroMouse => (gamepad, Some(enabled)),
-            OutputTarget::Both => (enabled, Some(enabled)),
-            OutputTarget::Master => (gamepad, self.gyro_override),
-        };
-        let master = if target == OutputTarget::Master {
-            enabled
-        } else {
-            self.master
-        };
-        Some((
-            Self {
-                master,
-                gyro_override,
-            },
-            gamepad,
-        ))
-    }
-
-    fn publish(self, status: Option<&status::StatusSocket>, gamepad: bool) {
-        if let Some(status) = status {
-            status.set_gamepad_enabled(gamepad);
-            status.set_gyro_override(self.gyro_override);
-            status.set_emulation_master(self.master);
-        }
-    }
-}
 fn open_mouse(
     input: &std::fs::File,
     transport: Transport,
@@ -365,7 +307,7 @@ fn serve_session(
                             bridge.virtual_gamepad = gamepad_selection;
                             *emulation = next_emulation;
                             active_gyro = next_gyro;
-                            emulation.publish(status, gamepad_selection);
+                            publish_emulation(*emulation, status, gamepad_selection);
                             if let Some(status) = status {
                                 status.set_gamepad_device(output.as_mut());
                             }
@@ -511,7 +453,7 @@ fn serve_session(
                 keyboard_deadline.set(keyboard.publish(report, now)?);
             }
             let gamepad_batch = if let Some(output) = &mut output {
-                let controls = map_gamepad_controls(
+                let controls = joyshockrust_bridge::gamepad::controls(
                     runtime,
                     active_gyro,
                     &report,
@@ -554,7 +496,7 @@ fn serve_session(
         },
     );
     if let Some(measurement) = measurement {
-        measurement.finish_resources(resource_start);
+        benchmark::finish_resources(measurement, resource_start);
     }
     let release_gamepad = if let Some(output) = &mut output {
         state
@@ -602,35 +544,6 @@ fn serve_session(
         status.update(None, runtime.gyro.is_some());
     }
     result.map(|_| None)
-}
-fn map_gamepad_controls(
-    runtime: &profile::RuntimeOptions,
-    active_gyro: Option<gyro_mouse::Options>,
-    report: &joyshockrust_input::InputReport,
-    layer_state: &mut gamepad::RemapState,
-    touch_click: &mut touchpad::ClickState,
-) -> joyshockrust_core::Controls {
-    gamepad::GamepadMapping {
-        stick_curve: runtime.stick_curve,
-        flick_stick: active_gyro
-            .filter(|options| options.flick_stick.is_some())
-            .map(|options| options.flick_stick_side),
-        suppressed: runtime
-            .keyboard
-            .as_ref()
-            .map_or_else(Default::default, |keyboard| keyboard.gamepad_mask.buttons),
-        touchpad: runtime.touchpad.as_ref(),
-        trigger_stages: runtime.trigger_stages,
-        trigger_full_travel: runtime.trigger_full_travel,
-        trigger_analog_routes: runtime.trigger_analog_routes,
-        remaps: &runtime.remaps,
-    }
-    .apply(
-        report.controls,
-        report.touch_contacts,
-        layer_state,
-        touch_click,
-    )
 }
 enum SessionEvent<'a> {
     Report(joyshockrust_input::InputReport),
@@ -897,7 +810,7 @@ mod tests {
                     let super::SessionEvent::Report(report) = event else {
                         unreachable!()
                     };
-                    let controls = super::map_gamepad_controls(
+                    let controls = joyshockrust_bridge::gamepad::controls(
                         &profile,
                         profile.gyro,
                         &report,
@@ -947,7 +860,7 @@ hold = "BTN_LEFT"
         let report =
             joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                 .unwrap();
-        let controls = super::map_gamepad_controls(
+        let controls = joyshockrust_bridge::gamepad::controls(
             &runtime,
             runtime.gyro,
             &report,
@@ -1016,7 +929,7 @@ touch = "dpad-down"
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            let controls = super::map_gamepad_controls(
+            let controls = joyshockrust_bridge::gamepad::controls(
                 &runtime,
                 runtime.gyro,
                 &report,
@@ -1072,8 +985,13 @@ keep_partial = true
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            let mapped =
-                super::map_gamepad_controls(&runtime, None, &report, &mut layers, &mut click);
+            let mapped = joyshockrust_bridge::gamepad::controls(
+                &runtime,
+                None,
+                &report,
+                &mut layers,
+                &mut click,
+            );
             assert_eq!(mapped.buttons.contains(Button::South), cross);
             assert!(!mapped.buttons.contains(Button::RightTrigger));
             assert_eq!(mapped.right_trigger, report.controls.right_trigger);
@@ -1111,8 +1029,13 @@ keep_partial = true
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            let mapped =
-                super::map_gamepad_controls(&runtime, None, &report, &mut layers, &mut click);
+            let mapped = joyshockrust_bridge::gamepad::controls(
+                &runtime,
+                None,
+                &report,
+                &mut layers,
+                &mut click,
+            );
             assert!((mapped.left_trigger - expected).abs() < 0.0001);
             assert_eq!(mapped.right_trigger, report.controls.right_trigger);
             assert_eq!(
@@ -1141,7 +1064,7 @@ keep_partial = true
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            super::map_gamepad_controls(runtime, None, &report, &mut layers, &mut click)
+            joyshockrust_bridge::gamepad::controls(runtime, None, &report, &mut layers, &mut click)
         };
 
         let analog = profile("r2", "").unwrap();
@@ -1193,7 +1116,7 @@ keep_partial = true
             let runtime =
                 super::profile::parse(&format!("version = 1\n[gyro]\nflick_stick = 1.0\n{side}"))
                     .unwrap();
-            let controls = super::map_gamepad_controls(
+            let controls = joyshockrust_bridge::gamepad::controls(
                 &runtime,
                 runtime.gyro,
                 &report,
@@ -1272,7 +1195,7 @@ keep_partial = true
         result.unwrap();
         assert!(measurement.timed_out);
         assert!(!measurement.complete());
-        measurement.finish_resources(resource_start);
+        super::benchmark::finish_resources(&mut measurement, resource_start);
         let mut report = Vec::new();
         measurement.write(USB_EDGE, false, &mut report).unwrap();
         let report = String::from_utf8(report).unwrap();

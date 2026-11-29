@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+joyshockrust-bridge = { path = "../joyshockrust-bridge" }
 joyshockrust-ipc = { path = "../joyshockrust-ipc", features = ["server"] }
 joyshockrust-config = { path = "../joyshockrust-config", features = ["linux-profile"] }
 evdev.workspace = true

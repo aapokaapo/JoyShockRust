@@ -46,8 +46,8 @@ use crate::{
     hidraw::ControllerId,
     profile::{BridgeOptions, RuntimeOptions},
     status::{self, ProfileSource, StatusSocket},
-    trigger_travel,
 };
+use joyshockrust_bridge::trigger_travel;
 
 pub struct Reload {
     path: Option<PathBuf>,

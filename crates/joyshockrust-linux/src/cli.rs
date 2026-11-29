@@ -738,7 +738,7 @@ pub(super) fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>
                             };
                             emulation = next;
                             bridge.virtual_gamepad = gamepad;
-                            emulation.publish(status, gamepad);
+                            crate::publish_emulation(emulation, status, gamepad);
                             None
                         }
                         Some(reload::Update::OutputsPaused(paused)) => {

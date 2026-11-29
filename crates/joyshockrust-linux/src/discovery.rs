@@ -26,13 +26,7 @@ use super::{
     systemd,
 };
 
-pub fn transport_name(transport: Transport) -> &'static str {
-    match transport {
-        Transport::Usb => "wired",
-        Transport::Bluetooth => "Bluetooth",
-        Transport::Other => "unknown transport",
-    }
-}
+pub use joyshockrust_bridge::identity::transport_name;
 
 pub use joyshockrust_config::controller::{ModelSelection, Selection};
 
@@ -339,7 +333,7 @@ pub fn controller_nodes(filter: ControllerFilter) -> io::Result<Vec<Candidate>> 
         {
             hid.property_value("HID_ID")
                 .and_then(OsStr::to_str)
-                .and_then(Identity::from_hid_id)
+                .and_then(hidraw::identity_from_hid_id)
                 .filter(|identity| identity.transport == Transport::Bluetooth)
         } else {
             None

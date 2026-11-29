@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use joyshockrust_core::Controls;
 use joyshockrust_ipc::control::TravelPreview;
 
-use crate::gyro_gate::{TriggerGate, TriggerSide};
+use joyshockrust_mapping::gyro_gate::{TriggerGate, TriggerSide};
 
 #[derive(Clone, Copy)]
 pub struct Settings {
