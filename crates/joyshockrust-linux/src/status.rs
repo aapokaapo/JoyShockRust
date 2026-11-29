@@ -1,7 +1,10 @@
+pub use joyshockrust_ipc::status::ProfileSource;
 use joyshockrust_ipc::telemetry::{GyroSpeed, ImuReading, StickTravel, TouchPoints, TriggerTravel};
 use joyshockrust_ipc::{
     STATUS_SOCKET,
-    status::{Field, STATUS_VERSION, encode_profile_path, write_field},
+    status::{
+        self, ControllerState, Field, NONE, STATUS_VERSION, encode_profile_path, write_field,
+    },
 };
 use std::{
     cell::{Cell, RefCell},
@@ -72,26 +75,6 @@ impl ImuSnapshot {
             },
             GyroSpeed(speed),
         ))
-    }
-}
-
-#[derive(Clone, Copy, Default)]
-pub enum ProfileSource {
-    #[default]
-    Defaults,
-    CommandLine,
-    Startup,
-    Loaded,
-}
-
-impl ProfileSource {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Defaults => "defaults",
-            Self::CommandLine => "command_line",
-            Self::Startup => "startup",
-            Self::Loaded => "loaded",
-        }
     }
 }
 
@@ -380,49 +363,55 @@ impl StatusSocket {
     fn render(&self, last_reload: &str) -> String {
         let snapshot = self.snapshot.get();
         let controller = if snapshot.identity.is_some() {
-            "connected"
+            ControllerState::Connected
         } else {
-            "waiting"
+            ControllerState::Waiting
         };
-        let transport = match snapshot.identity.map(|identity| identity.transport) {
-            Some(Transport::Usb) => "usb",
-            Some(Transport::Bluetooth) => "bluetooth",
-            Some(Transport::Other) => "unknown",
-            None => "none",
-        };
-        let model = match snapshot.identity.map(|identity| identity.model) {
-            Some(DeviceModel::DualSense) => "dualsense",
-            Some(DeviceModel::DualSenseEdge) => "dualsense_edge",
-            Some(DeviceModel::Other { .. }) => "unknown",
-            None => "none",
-        };
+        let transport = snapshot.identity.map_or(NONE, |identity| {
+            match identity.transport {
+                Transport::Usb => status::Transport::Usb,
+                Transport::Bluetooth => status::Transport::Bluetooth,
+                Transport::Other => status::Transport::Unknown,
+            }
+            .name()
+        });
+        let model = snapshot.identity.map_or(NONE, |identity| {
+            match identity.model {
+                DeviceModel::DualSense => status::Model::DualSense,
+                DeviceModel::DualSenseEdge => status::Model::DualSenseEdge,
+                DeviceModel::Other { .. } => status::Model::Unknown,
+            }
+            .name()
+        });
         let battery_percent = snapshot.battery.and_then(|reading| reading.percent);
         let percent: &dyn Display = match &battery_percent {
             Some(percent) => percent,
-            None => &"none",
+            None => &NONE,
         };
-        let battery_state = match snapshot.battery.map(|reading| reading.state) {
-            None => "none",
-            Some(BatteryState::Discharging) => "discharging",
-            Some(BatteryState::Charging) => "charging",
-            Some(BatteryState::Full) => "full",
-            Some(BatteryState::NotCharging) => "not_charging",
-            Some(BatteryState::Unknown) => "unknown",
-        };
+        let battery_state = snapshot.battery.map_or(NONE, |reading| {
+            match reading.state {
+                BatteryState::Discharging => status::Battery::Discharging,
+                BatteryState::Charging => status::Battery::Charging,
+                BatteryState::Full => status::Battery::Full,
+                BatteryState::NotCharging => status::Battery::NotCharging,
+                BatteryState::Unknown => status::Battery::Unknown,
+            }
+            .name()
+        });
         let reports = self.reports.get();
         let rate = reports
             .rate_hz(Instant::now())
             .map(|rate| format!("{rate:.1}"));
-        let rate = rate.as_deref().unwrap_or("none");
+        let rate = rate.as_deref().unwrap_or(NONE);
         let sessions = self.sessions.get();
         let filter = self.filter.get();
         let selected_transport = filter.transport.as_str();
         let selected_model = filter.model.as_str();
-        let profile_source = self.profile_source.get().as_str();
+        let profile_source = self.profile_source.get();
         let profile_name = self.profile_name.borrow();
         let profile_name = profile_name.as_deref().unwrap_or_default();
         let active_hidraw = self.active_hidraw.borrow();
-        let active_hidraw = active_hidraw.as_deref().unwrap_or("none");
+        let active_hidraw = active_hidraw.as_deref().unwrap_or(NONE);
         let master_enabled = self.emulation_master_enabled.get();
         let gamepad_selected = self.gamepad_enabled.get();
         let gamepad_enabled = master_enabled && gamepad_selected;
@@ -432,7 +421,7 @@ impl StatusSocket {
         let gamepad_sysfs = self.gamepad_sysfs.borrow();
         let gamepad_sysfs = gamepad_sysfs
             .as_deref()
-            .map_or(std::borrow::Cow::Borrowed("none"), Path::to_string_lossy);
+            .map_or(std::borrow::Cow::Borrowed(NONE), Path::to_string_lossy);
         let outputs_paused = self.outputs_paused.get();
         let gyro_selected = self.gyro_override.get().unwrap_or(snapshot.gyro_configured);
         let gyro_enabled = master_enabled && gyro_selected;
@@ -586,8 +575,7 @@ pub(crate) fn socket_path(path: Option<&Path>, socket_name: &str) -> io::Result<
     if let Some(path) = path {
         return Ok(path.to_path_buf());
     }
-    joyshockrust_config::paths::runtime_socket(socket_name, false)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))
+    joyshockrust_config::paths::runtime_socket_or_error(socket_name)
 }
 
 pub(crate) fn connect(path: Option<&Path>, socket_name: &str) -> io::Result<UnixStream> {
@@ -598,7 +586,7 @@ pub(crate) fn connect(path: Option<&Path>, socket_name: &str) -> io::Result<Unix
             format!("could not connect to {}: {err}", path.display()),
         )
     })?;
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_read_timeout(Some(joyshockrust_ipc::CLIENT_DEADLINE))?;
     Ok(stream)
 }
 

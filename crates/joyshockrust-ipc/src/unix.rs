@@ -3,18 +3,13 @@
 pub mod subscriptions;
 
 use std::{
-    fs::OpenOptions,
-    io::{self, Read},
+    io,
     os::{
         linux::net::SocketAddrExt,
-        unix::{
-            fs::OpenOptionsExt,
-            net::{SocketAddr, UnixDatagram},
-        },
+        unix::net::{SocketAddr, UnixDatagram},
     },
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
-    time::Duration,
 };
 
 use crate::control::{
@@ -36,25 +31,9 @@ impl ControlClient {
         self.request(&command.encode(), command.operation())
     }
 
-    pub fn load_profile(&self, source: &Path) -> io::Result<()> {
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(source)
-            .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", source.display())))?;
-        if !file.metadata()?.is_file() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "expected a regular profile file",
-            ));
-        }
-        let mut profile = Vec::new();
-        file.take(MAX_PROFILE_BYTES as u64 + 1)
-            .read_to_end(&mut profile)?;
-        self.load_profile_contents(source, &profile)
-    }
-
-    /// Activate the exact contents already read or written by the caller.
+    /// Send a profile's contents with its path. Callers read the file with
+    /// `joyshockrust_config::profile_file::load`, which migrates older
+    /// spellings first.
     pub fn load_profile_contents(&self, source: &Path, profile: &[u8]) -> io::Result<()> {
         if profile.len() > MAX_PROFILE_BYTES {
             return Err(io::Error::new(
@@ -80,7 +59,7 @@ impl ControlClient {
                 format!("could not connect to {}: {err}", self.path.display()),
             )
         })?;
-        let timeout = Some(Duration::from_secs(2));
+        let timeout = Some(crate::CLIENT_DEADLINE);
         socket.set_write_timeout(timeout)?;
         socket.set_read_timeout(timeout)?;
         socket.send(payload)?;

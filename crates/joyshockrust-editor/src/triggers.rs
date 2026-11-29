@@ -25,8 +25,7 @@ const STAGES: [(&str, &str, &str, &str); 2] = [
 
 pub(crate) fn send_preview_message(message: &[u8]) -> io::Result<()> {
     let path =
-        joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::DEFAULT_LOAD_SOCKET, false)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))?;
+        joyshockrust_config::paths::runtime_socket_or_error(joyshockrust_ipc::DEFAULT_LOAD_SOCKET)?;
     send_preview_to(&path, message)
 }
 

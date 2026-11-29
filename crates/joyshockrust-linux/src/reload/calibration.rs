@@ -454,7 +454,7 @@ fn run_session(
     id: u64,
 ) -> io::Result<()> {
     client.set_nonblocking(false)?;
-    client.set_write_timeout(Some(Duration::from_secs(2)))?;
+    client.set_write_timeout(Some(joyshockrust_ipc::CLIENT_DEADLINE))?;
     let mut lines = Lines::default();
     let deadline = Instant::now() + config.timeouts.handshake;
     let begin = loop {

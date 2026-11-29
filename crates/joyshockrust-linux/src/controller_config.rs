@@ -35,8 +35,9 @@ pub struct ControllerConfig {
 
 impl ControllerConfig {
     pub fn load() -> Self {
-        let result = profile::default_path()
-            .and_then(|path| Self::load_from(path.with_file_name("controller.toml")));
+        let result = profile::default_path().and_then(|path| {
+            Self::load_from(path.with_file_name(joyshockrust_config::paths::CONTROLLER_FILE))
+        });
         result.unwrap_or_else(|err| {
             eprintln!("Controller settings unavailable: {err}");
             Self::default()

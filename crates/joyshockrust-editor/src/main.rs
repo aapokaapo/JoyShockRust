@@ -1,6 +1,6 @@
 use joyshockrust_ipc::control::ResistancePreview;
 use std::{
-    env, fs, io,
+    env, io,
     path::{Path, PathBuf},
 };
 
@@ -28,9 +28,7 @@ mod ui;
 use joyshockrust_config::{
     linux_keys::LinuxKeys,
     new_profile_text,
-    paths::{
-        APP_DIRECTORY, DESKTOP_APP_ID, PROFILE_FILE, PROFILES_DIRECTORY, config_home_from_env,
-    },
+    paths::{self, DESKTOP_APP_ID, PROFILE_FILE, config_home_from_env},
     profile,
     profile_file::{self, WriteMode},
 };
@@ -117,9 +115,14 @@ struct Editor {
 
 impl Editor {
     fn open(directory: PathBuf, path: Option<PathBuf>) -> io::Result<Self> {
-        let original = path
-            .as_ref()
-            .map_or_else(|| Ok(new_profile_text()), fs::read_to_string)?;
+        let original = match &path {
+            Some(path) => {
+                let loaded = profile_file::load(path)?;
+                loaded.report(path);
+                loaded.text
+            }
+            None => new_profile_text(),
+        };
         Ok(Self {
             profiles: list_profiles(&directory, path.as_deref()),
             profile_busy: false,
@@ -246,9 +249,8 @@ impl SaveRequest {
         let activation = apply.then(|| {
             use joyshockrust_ipc::{RELOAD_SOCKET, unix::ControlClient};
 
-            joyshockrust_config::paths::runtime_socket(RELOAD_SOCKET, false)
-                .map(ControlClient::new)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))?
+            paths::runtime_socket_or_error(RELOAD_SOCKET)
+                .map(ControlClient::new)?
                 .load_profile_contents(&self.path, self.text.as_bytes())
         });
         Ok(SavedProfile {
@@ -263,9 +265,8 @@ impl SaveRequest {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1).peekable();
     let session = || -> Result<PathBuf, Box<dyn std::error::Error>> {
-        let reload =
-            joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::RELOAD_SOCKET, true)
-                .ok_or("expected an absolute XDG_RUNTIME_DIR for the bridge session")?;
+        let reload = joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::RELOAD_SOCKET)
+            .ok_or("expected an absolute XDG_RUNTIME_DIR for the bridge session")?;
         Ok(joyshockrust_ipc::calibration::calibration_socket_path(
             &reload,
         ))
@@ -313,10 +314,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().is_some() {
         return Err("usage: joyshockrust-editor [PROFILE]".into());
     }
-    let directory = config_home_from_env()
-        .ok_or("expected an absolute XDG_CONFIG_HOME or HOME")?
-        .join(APP_DIRECTORY)
-        .join(PROFILES_DIRECTORY);
+    let directory = paths::profiles_directory(
+        &config_home_from_env().ok_or("expected an absolute XDG_CONFIG_HOME or HOME")?,
+    );
     let editor = std::rc::Rc::new(std::cell::RefCell::new(Editor::open(directory, path)?));
     adw::glib::set_program_name(Some(DESKTOP_APP_ID));
     gtk::gdk::set_allowed_backends("wayland");
@@ -329,7 +329,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(window) => window.present(),
         None => ui::open_window(app, editor.clone()),
     });
-    if app.run_with_args(&["joyshockrust-editor"]) != adw::glib::ExitCode::SUCCESS {
+    if app.run_with_args(&[paths::EDITOR_BINARY]) != adw::glib::ExitCode::SUCCESS {
         return Err("Could not start the profile editor in a Wayland session".into());
     }
     Ok(())
@@ -338,6 +338,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn names_keep_new_profiles_in_the_profile_directory() {
@@ -366,6 +367,22 @@ mod tests {
             Some(2.0)
         );
         assert_eq!(draft.text(), "[gyro]\nsensitivity_x = 2.0 # keep\n");
+    }
+
+    #[test]
+    fn opening_an_older_profile_saves_it_in_the_current_spelling() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("old.toml");
+        fs::write(
+            &path,
+            "version = 1\n[gyro]\naim_mode = \"sensor-fusion\" # mine\n",
+        )
+        .unwrap();
+        let editor = Editor::open(directory.path().to_owned(), Some(path.clone())).unwrap();
+        let current = "version = 1\n[gyro]\naim_mode = \"world-turn\" # mine\n";
+        assert_eq!(editor.original, current);
+        assert_eq!(fs::read_to_string(&path).unwrap(), current);
+        assert!(!editor.has_unsaved_changes());
     }
 
     #[test]

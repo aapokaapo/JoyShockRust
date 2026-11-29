@@ -29,9 +29,6 @@ pub struct FactoryCalibration {
     accel: [AxisCalibration; 3],
 }
 
-/// Compatibility name for callers using the USB decoder.
-pub type UsbFactoryCalibration = FactoryCalibration;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CalibrationReportError {
     InvalidLength(usize),
@@ -166,7 +163,7 @@ mod tests {
 
     #[test]
     fn factory_calibration_converts_signed_counts_in_device_axis_order() {
-        let calibration = UsbFactoryCalibration::from_report(&synthetic_calibration()).unwrap();
+        let calibration = FactoryCalibration::from_report(&synthetic_calibration()).unwrap();
         assert_eq!(
             calibration.convert(RawImuSample {
                 gyro_counts: [170, -340, 30],
@@ -185,13 +182,13 @@ mod tests {
         use CalibrationReportError::*;
         let report = synthetic_calibration();
         assert_eq!(
-            UsbFactoryCalibration::from_report(&report[..40]).unwrap_err(),
+            FactoryCalibration::from_report(&report[..40]).unwrap_err(),
             InvalidLength(40)
         );
         let mut wrong_id = report;
         wrong_id[0] = 1;
         assert_eq!(
-            UsbFactoryCalibration::from_report(&wrong_id).unwrap_err(),
+            FactoryCalibration::from_report(&wrong_id).unwrap_err(),
             InvalidReportId(1)
         );
         for (offset, value, expected) in [
@@ -202,10 +199,7 @@ mod tests {
         ] {
             let mut bad = report;
             write_word(&mut bad, offset, value);
-            assert_eq!(
-                UsbFactoryCalibration::from_report(&bad).unwrap_err(),
-                expected
-            );
+            assert_eq!(FactoryCalibration::from_report(&bad).unwrap_err(), expected);
         }
     }
 }

@@ -910,7 +910,8 @@ mod tests {
         let profile = super::profile::parse(
             r#"
             version = 1
-            stick_curve = 1.5
+            stick_curve_left = 1.5
+            stick_curve_right = 1.5
             remap_buttons = ["cross=triangle"]
             layer_remaps = ["l1:cross=circle"]
             [touchpad]

@@ -4,21 +4,24 @@ use std::{
 };
 
 use adw::{gtk, prelude::*};
+use joyshockrust_config::profile::GyroBindingMode;
 use toml_edit::{DocumentMut, Item, Table, Value, value};
 
 use crate::{
     bindings::replace_value, controller, sensitivity::gyro_table_mut, touchpad, ui::Context,
 };
 
-const MODES: [(&str, &str); 7] = [
-    ("hold", "Enable while held"),
-    ("disable-while-held", "Disable while held"),
-    ("toggle", "Toggle on press"),
-    ("tap-hold", "Toggle on tap, enable while held"),
-    ("double-tap", "Toggle on double tap"),
-    ("chord", "Enable while both inputs are held"),
-    ("trigger", "Enable while analog trigger is pulled"),
-];
+fn mode_label(mode: GyroBindingMode) -> &'static str {
+    match mode {
+        GyroBindingMode::Hold => "Enable while held",
+        GyroBindingMode::DisableWhileHeld => "Disable while held",
+        GyroBindingMode::Toggle => "Toggle on press",
+        GyroBindingMode::TapHold => "Toggle on tap, enable while held",
+        GyroBindingMode::DoubleTap => "Toggle on double tap",
+        GyroBindingMode::Chord => "Enable while both inputs are held",
+        GyroBindingMode::Trigger => "Enable while analog trigger is pulled",
+    }
+}
 const ADVANCED: &str = "Edit this gyro binding in Advanced TOML.";
 type InputRows = RefCell<Vec<gtk::Widget>>;
 
@@ -36,7 +39,7 @@ pub fn binding(doc: &DocumentMut) -> Result<Option<(&str, &str)>, &'static str> 
         .get("input")
         .and_then(Item::as_str)
         .ok_or(ADVANCED)?;
-    if binding.len() != 2 || !MODES.iter().any(|&(key, _)| key == mode) {
+    if binding.len() != 2 || GyroBindingMode::parse(mode).is_none() {
         return Err(ADVANCED);
     }
     Ok(Some((mode, input)))
@@ -92,7 +95,11 @@ pub fn group(ctx: &Context, doc: &DocumentMut) -> adw::PreferencesGroup {
     let choices = unconfigured
         .then_some(("always", "Always active"))
         .into_iter()
-        .chain(MODES);
+        .chain(
+            GyroBindingMode::ALL
+                .into_iter()
+                .map(|mode| (mode.name(), mode_label(mode))),
+        );
     group.add(&controller::dropdown(
         "Activation mode",
         current.map(|(mode, _)| mode),

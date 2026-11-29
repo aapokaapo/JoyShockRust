@@ -7,7 +7,7 @@ publish.workspace = true
 
 [dependencies]
 joyshockrust-ipc = { path = "../joyshockrust-ipc" }
-joyshockrust-config = { path = "../joyshockrust-config", features = ["controller"] }
+joyshockrust-config = { path = "../joyshockrust-config", features = ["linux-profile"] }
 ksni = { version = "0.3.7", default-features = false, features = ["async-io", "blocking"] }
 
 [dev-dependencies]

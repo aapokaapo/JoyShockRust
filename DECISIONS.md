@@ -21,6 +21,32 @@ preview expiry stay with the bridge. Legacy TOML shapes and field
 precedence, status ordering, socket paths and request sizes retain
 their existing contracts. [IPC codecs](crates/joyshockrust-ipc/src)
 
+## One definition for shared names and values
+
+2026-11-30. A name or value that two crates, or a crate and a file in
+`dist/`, must agree on is defined once in the lowest crate both already
+depend on, never in the planned `joyshockrust-bridge`, so the tray and
+editor need not depend on it. Wire values (status enums, `NONE`,
+`CLIENT_DEADLINE`, socket names) live in `ipc`; file names, paths,
+units, binaries, app IDs and profile keys in `config`; device timing
+in `input`. Files that cannot import a constant (`dist/`) are tied to
+it by a test. [Paths](crates/joyshockrust-config/src/paths.rs)
+
+## Only the current profile spelling
+
+2026-11-30. The profile validator accepts only the current spelling.
+`config::migrate` rewrites older spellings with `toml_edit`, keeping
+comments, and every reader of a profile file (bridge startup and reload,
+CLI load and install, tray, editor) runs it and saves the result back.
+A rewrite is made only where behaviour stays exactly the same: aim mode
+aliases, the shared `stick_curve`, the ignored `[bridge]` controller
+fields, `full_travel_percent` where it equals the travel limit, and
+explicit trigger thresholds that equal a configured stage. Trigger
+bindings with their own thresholds and `full_travel_percent` with
+absolute stages are distinct features, not older spellings, and stay
+supported. A relative `XDG_RUNTIME_DIR` is ignored by every client, and
+the tray reads only the `*_selected` output fields. [Migration](crates/joyshockrust-config/src/migrate.rs)
+
 ## Portable pointer and virtual gamepad processing
 
 2026-11-26. `PointerMotion` owns gyro and Flick Stick state and returns
@@ -921,7 +947,7 @@ uses the length of the yaw and roll rates with the sign of the larger one.
 Player space takes only the direction from gravity and limits rotation
 far from the turn or lean axis with a relax factor of 2, about ±60°, so
 gravity error never bends the aim. World turn keeps the earlier fusion
-projection, and `sensor-fusion` remains accepted for it. World lean
+projection. The old `sensor-fusion` name is migrated to `world-turn`. World lean
 projects onto the horizontal axis in the controller's yaw-roll plane.
 Pitch uses the device X axis in local and player space and the horizontal
 X projection in world space. Gravity modes fall back to the matching

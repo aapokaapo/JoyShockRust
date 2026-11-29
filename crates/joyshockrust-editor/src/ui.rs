@@ -360,7 +360,7 @@ pub fn open_window(app: &adw::Application, editor: Rc<RefCell<Editor>>) {
 }
 
 async fn active_profile_description() -> String {
-    use joyshockrust_ipc::status::{Field, decode_profile_path};
+    use joyshockrust_ipc::status::{Field, ProfileSource, decode_profile_path};
 
     let unavailable = "The active profile could not be read.";
     let Some(address) = crate::controller_input::status_address() else {
@@ -379,10 +379,11 @@ async fn active_profile_description() -> String {
             || unavailable.into(),
             |path| format!("Active profile: {}", path.display()),
         ),
-        Ok([None, Some(source)]) if source == "defaults" => "The bridge is using defaults.".into(),
-        Ok([None, Some(source)]) if source == "command_line" => {
-            "The bridge is using command-line settings.".into()
-        }
+        Ok([None, Some(source)]) => match ProfileSource::parse(&source) {
+            Some(ProfileSource::Defaults) => "The bridge is using defaults.".into(),
+            Some(ProfileSource::CommandLine) => "The bridge is using command-line settings.".into(),
+            Some(ProfileSource::Startup | ProfileSource::Loaded) | None => unavailable.into(),
+        },
         _ => unavailable.into(),
     }
 }

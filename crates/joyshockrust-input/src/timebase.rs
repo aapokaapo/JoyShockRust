@@ -11,6 +11,10 @@ const NANOS_PER_MICROSECOND: u64 = 1_000;
 /// rejected until it caught up with the old count, up to about 12 minutes.
 const OUT_OF_ORDER_RESYNC: u32 = 8;
 
+/// The longest pause between IMU reports that motion processing still treats
+/// as one continuous stream. A longer pause resets integration state.
+pub const MAX_SENSOR_GAP_NS: u64 = 50_000_000;
+
 /// Classification of a timestamp from a successfully parsed report.
 /// Convert a duration to whole device ticks, rounding down.
 pub const fn ticks_in_nanoseconds(nanos: u64) -> u64 {

@@ -10,9 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::paths::APP_DIRECTORY;
-
-pub const OUTPUTS_FILE: &str = "outputs";
+use crate::paths::{OUTPUTS_FILE, app_config_directory};
 
 const MASTER: &str = "emulation_master";
 const GAMEPAD: &str = "virtual_gamepad";
@@ -29,7 +27,7 @@ pub struct OutputChoices {
 
 impl OutputChoices {
     pub fn path(config_home: &Path) -> PathBuf {
-        config_home.join(APP_DIRECTORY).join(OUTPUTS_FILE)
+        app_config_directory(config_home).join(OUTPUTS_FILE)
     }
 
     /// Unknown keys and values are ignored so that a damaged or newer file

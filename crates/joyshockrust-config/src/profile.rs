@@ -12,19 +12,16 @@ use joyshockrust_mapping::{
 use joyshockrust_motion::stick_response::StickCurve;
 use serde::Deserialize;
 
-use crate::{
-    PROFILE_VERSION,
-    controller::{ControllerId, ModelSelection, Selection},
-};
+use crate::PROFILE_VERSION;
 
 pub mod gyro;
+pub mod keys;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileProfile {
     version: u32,
     bridge: Option<BridgeFile>,
-    stick_curve: Option<f32>,
     stick_curve_left: Option<f32>,
     stick_curve_right: Option<f32>,
     #[serde(default)]
@@ -129,6 +126,47 @@ struct CalibrationHold {
     hold_ms: Option<u64>,
 }
 
+/// The `mode` of a `[gyro.binding]`, named as profiles spell it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GyroBindingMode {
+    Hold,
+    DisableWhileHeld,
+    Toggle,
+    TapHold,
+    DoubleTap,
+    Chord,
+    Trigger,
+}
+
+impl GyroBindingMode {
+    pub const ALL: [Self; 7] = [
+        Self::Hold,
+        Self::DisableWhileHeld,
+        Self::Toggle,
+        Self::TapHold,
+        Self::DoubleTap,
+        Self::Chord,
+        Self::Trigger,
+    ];
+
+    /// Must match the kebab-case serde names of [`GyroBinding`].
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Hold => "hold",
+            Self::DisableWhileHeld => "disable-while-held",
+            Self::Toggle => "toggle",
+            Self::TapHold => "tap-hold",
+            Self::DoubleTap => "double-tap",
+            Self::Chord => "chord",
+            Self::Trigger => "trigger",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(
     tag = "mode",
@@ -204,13 +242,6 @@ impl Default for BridgeOptions {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BridgeFile {
-    // Allow existing profiles to load while their controller settings move out of the profile.
-    #[serde(rename = "transport")]
-    _legacy_transport: Option<Selection>,
-    #[serde(rename = "model")]
-    _legacy_model: Option<ModelSelection>,
-    #[serde(rename = "controller_id")]
-    _legacy_controller_id: Option<ControllerId>,
     gamepad: Option<OutputKind>,
     rumble: Option<bool>,
     virtual_gamepad: Option<bool>,
@@ -273,11 +304,8 @@ pub fn parse(
         )
         .into());
     }
-    let stick_curve = StickCurve::from_profile(
-        profile.stick_curve,
-        profile.stick_curve_left,
-        profile.stick_curve_right,
-    )?;
+    let stick_curve =
+        StickCurve::from_profile(profile.stick_curve_left, profile.stick_curve_right)?;
     let mut remaps = ButtonRemaps::default();
     for rule in &profile.remap_buttons {
         remaps.add(rule)?;
@@ -399,4 +427,64 @@ fn resolve_touchpad(settings: Touchpad) -> Result<Grid, &'static str> {
             )
         }),
     )
+}
+
+#[cfg(test)]
+mod schema_tests {
+    use super::*;
+
+    fn unknown_field<T>(result: Result<T, toml::de::Error>) -> bool {
+        result.is_err_and(|error| error.to_string().contains("unknown field"))
+    }
+
+    #[test]
+    fn editor_key_names_are_schema_fields() {
+        for key in keys::gyro::ALL {
+            assert!(
+                !unknown_field(toml::from_str::<Gyro>(&format!("{key} = 0"))),
+                "gyro.{key}"
+            );
+        }
+        for key in [keys::STICK_CURVE_LEFT, keys::STICK_CURVE_RIGHT, keys::GYRO] {
+            assert!(
+                !unknown_field(toml::from_str::<FileProfile>(&format!(
+                    "version = 1\n{key} = 0"
+                ))),
+                "{key}"
+            );
+        }
+        assert!(unknown_field(toml::from_str::<Gyro>("not_a_key = 0")));
+    }
+
+    #[test]
+    fn gamepad_kind_names_match_the_schema() {
+        for kind in [
+            OutputKind::Generic,
+            OutputKind::Xbox360,
+            OutputKind::XboxSeries,
+        ] {
+            let bridge: BridgeFile =
+                toml::from_str(&format!("gamepad = \"{}\"", kind.as_str())).unwrap();
+            assert_eq!(bridge.gamepad, Some(kind));
+        }
+    }
+
+    #[test]
+    fn binding_mode_names_match_the_schema() {
+        for mode in GyroBindingMode::ALL {
+            let binding: GyroBinding =
+                toml::from_str(&format!("mode = \"{}\"\ninput = \"l2\"", mode.name())).unwrap();
+            let parsed = match binding {
+                GyroBinding::Hold(_) => GyroBindingMode::Hold,
+                GyroBinding::DisableWhileHeld(_) => GyroBindingMode::DisableWhileHeld,
+                GyroBinding::Toggle(_) => GyroBindingMode::Toggle,
+                GyroBinding::TapHold(_) => GyroBindingMode::TapHold,
+                GyroBinding::DoubleTap(_) => GyroBindingMode::DoubleTap,
+                GyroBinding::Chord(_) => GyroBindingMode::Chord,
+                GyroBinding::Trigger(_) => GyroBindingMode::Trigger,
+            };
+            assert_eq!(parsed, mode);
+            assert_eq!(GyroBindingMode::parse(mode.name()), Some(mode));
+        }
+    }
 }

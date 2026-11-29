@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::{Calibration, ImuSample, length};
 
-const MAX_GAP_NS: u64 = 50_000_000;
+const MAX_GAP_NS: u64 = joyshockrust_input::MAX_SENSOR_GAP_NS;
 const MIN_SAMPLES: u32 = 64;
 
 /// Estimate a session's residual gyro bias while the user holds the

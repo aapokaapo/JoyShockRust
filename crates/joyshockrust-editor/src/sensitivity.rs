@@ -26,23 +26,25 @@ use crate::{
     response_plot::{self, Curve},
     ui::{self, Context},
 };
+use joyshockrust_config::profile::keys;
 use toml_edit::{DocumentMut, Item, Table, TableLike, Value};
 
-const GYRO_FIELDS: [&str; 2] = ["sensitivity_x", "sensitivity_y"];
+const GYRO_FIELDS: [&str; 2] = [keys::gyro::SENSITIVITY_X, keys::gyro::SENSITIVITY_Y];
 const GYRO_SLIDER_MAX: f64 = 20.0;
 const GYRO_TEXT_MAX: f64 = MAX_GYRO_SENSITIVITY as f64;
 pub const GYRO_SENSITIVITY_ERROR: &str = "Enter a gyro sensitivity between 0 and 100.";
-const ACCEL_ENABLED: &str = "accel_enabled";
+const ACCEL_ENABLED: &str = keys::gyro::ACCEL_ENABLED;
 const RESPONSE_FIELDS: [&str; 4] = [
-    "threshold_dps",
-    "accel_start_dps",
-    "accel_end_dps",
-    "accel_multiplier",
+    keys::gyro::THRESHOLD_DPS,
+    keys::gyro::ACCEL_START_DPS,
+    keys::gyro::ACCEL_END_DPS,
+    keys::gyro::ACCEL_MULTIPLIER,
 ];
-const FLICK_THRESHOLD: &str = "flick_axial_threshold_deg";
-const FLICK_STEERING: &str = "flick_steering_sensitivity";
-const CALIBRATION_FIELDS: [&str; 2] = ["real_world_calibration", "in_game_sens"];
-const STICK_FIELDS: [&str; 2] = ["stick_curve_left", "stick_curve_right"];
+const FLICK_THRESHOLD: &str = keys::gyro::FLICK_AXIAL_THRESHOLD_DEG;
+const FLICK_STEERING: &str = keys::gyro::FLICK_STEERING_SENSITIVITY;
+const CALIBRATION_FIELDS: [&str; 2] =
+    [keys::gyro::REAL_WORLD_CALIBRATION, keys::gyro::IN_GAME_SENS];
+const STICK_FIELDS: [&str; 2] = [keys::STICK_CURVE_LEFT, keys::STICK_CURVE_RIGHT];
 
 #[derive(Default)]
 pub struct CalibrationDraft {
@@ -96,7 +98,7 @@ pub fn gyro_page(ctx: &Context) -> gtk::Widget {
         return ui::advanced_required("Fix the profile syntax in Advanced TOML to edit gyro aim.");
     };
     let Some(gyro) = doc
-        .get("gyro")
+        .get(keys::GYRO)
         .map_or(Some(None), |item| item.as_table_like().map(Some))
     else {
         return ui::advanced_required("Edit this gyro configuration in Advanced TOML.");
@@ -186,7 +188,7 @@ pub fn gyro_page(ctx: &Context) -> gtk::Widget {
     let warning = warning.downgrade();
     reset.connect_clicked(move |reset| {
         let Ok(doc) = ctx.document() else { return };
-        let gyro = doc.get("gyro").and_then(Item::as_table_like);
+        let gyro = doc.get(keys::GYRO).and_then(Item::as_table_like);
         let values = CALIBRATION_FIELDS.map(|key| {
             gyro.map_or(1.0, |table| number(table, key, 1.0))
                 .to_string()
@@ -210,7 +212,7 @@ pub fn gyro_page(ctx: &Context) -> gtk::Widget {
 
 fn aim_mode_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::PreferencesGroup {
     let current = gyro
-        .and_then(|table| table.get("aim_mode"))
+        .and_then(|table| table.get(keys::gyro::AIM_MODE))
         .and_then(Item::as_str)
         .unwrap_or(AimMode::default().as_str());
     let live = ctx.live.clone();
@@ -219,10 +221,13 @@ fn aim_mode_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::Preferenc
         ctx.edit(|doc| {
             let gyro = gyro_table_mut(doc)?;
             let value = Value::from(mode);
-            if let Some(previous) = gyro.get_mut("aim_mode").and_then(Item::as_value_mut) {
+            if let Some(previous) = gyro
+                .get_mut(keys::gyro::AIM_MODE)
+                .and_then(Item::as_value_mut)
+            {
                 replace_value(previous, value);
             } else {
-                gyro.insert("aim_mode", Item::Value(value));
+                gyro.insert(keys::gyro::AIM_MODE, Item::Value(value));
             }
             Ok(())
         });
@@ -325,7 +330,8 @@ fn gyro_response_group(
                 return;
             }
             let Ok(doc) = ctx.document() else { return };
-            let mut values = gyro_response_values(doc.get("gyro").and_then(Item::as_table_like));
+            let mut values =
+                gyro_response_values(doc.get(keys::GYRO).and_then(Item::as_table_like));
             let old = values[axis];
             values[axis] = row.value();
             let [minimum, start, end, multiplier] = values;
@@ -428,9 +434,9 @@ fn flick_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::PreferencesG
         .title("Flick Stick")
         .build();
     let side = gyro
-        .and_then(|table| table.get("flick_stick_side"))
+        .and_then(|table| table.get(keys::gyro::FLICK_STICK_SIDE))
         .and_then(Item::as_str);
-    let enabled = gyro.is_some_and(|table| table.contains_key("flick_stick"));
+    let enabled = gyro.is_some_and(|table| table.contains_key(keys::gyro::FLICK_STICK));
     let selection = if enabled {
         side.unwrap_or("right")
     } else {
@@ -444,7 +450,7 @@ fn flick_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::PreferencesG
     let scale = setting_row(
         "Turn sensitivity",
         "Base multiplier before game calibration. 1 gives the calibrated turn.",
-        gyro.map_or(1.0, |table| number(table, "flick_stick", 1.0)),
+        gyro.map_or(1.0, |table| number(table, keys::gyro::FLICK_STICK, 1.0)),
         0.01,
         100.0,
     );
@@ -472,7 +478,11 @@ fn flick_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::PreferencesG
         "Engagement (%)",
         "Stick travel needed to start a turn. Return near the center to start another.",
         gyro.map_or(DEFAULT_FLICK_ENGAGE_PERCENT, |table| {
-            number(table, "flick_engage_percent", DEFAULT_FLICK_ENGAGE_PERCENT)
+            number(
+                table,
+                keys::gyro::FLICK_ENGAGE_PERCENT,
+                DEFAULT_FLICK_ENGAGE_PERCENT,
+            )
         }),
         MIN_FLICK_ENGAGE_PERCENT,
         100.0,
@@ -482,16 +492,20 @@ fn flick_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::PreferencesG
         "Flick duration (ms)",
         "Time it takes to complete the first turn.",
         gyro.map_or(DEFAULT_FLICK_DURATION_MS, |table| {
-            number(table, "flick_duration_ms", DEFAULT_FLICK_DURATION_MS)
+            number(
+                table,
+                keys::gyro::FLICK_DURATION_MS,
+                DEFAULT_FLICK_DURATION_MS,
+            )
         }),
         MIN_FLICK_DURATION_MS,
         MAX_FLICK_DURATION_MS,
     );
     duration.adjustment().set_step_increment(5.0);
     let rows = [
-        ("flick_stick", &scale),
-        ("flick_engage_percent", &engagement),
-        ("flick_duration_ms", &duration),
+        (keys::gyro::FLICK_STICK, &scale),
+        (keys::gyro::FLICK_ENGAGE_PERCENT, &engagement),
+        (keys::gyro::FLICK_DURATION_MS, &duration),
         (FLICK_THRESHOLD, &threshold),
         (FLICK_STEERING, &steering),
     ];
@@ -515,18 +529,18 @@ fn flick_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::PreferencesG
                 if ctx.edit(|doc| {
                     let gyro = gyro_table_mut(doc)?;
                     if enabled {
-                        set_number(gyro, "flick_stick", scale.value());
+                        set_number(gyro, keys::gyro::FLICK_STICK, scale.value());
                         let value = Value::from(selection);
                         if let Some(previous) = gyro
-                            .get_mut("flick_stick_side")
+                            .get_mut(keys::gyro::FLICK_STICK_SIDE)
                             .and_then(Item::as_value_mut)
                         {
                             replace_value(previous, value);
                         } else {
-                            gyro.insert("flick_stick_side", Item::Value(value));
+                            gyro.insert(keys::gyro::FLICK_STICK_SIDE, Item::Value(value));
                         }
                     } else {
-                        gyro.remove("flick_stick");
+                        gyro.remove(keys::gyro::FLICK_STICK);
                     }
                     Ok(())
                 }) {
@@ -662,7 +676,7 @@ fn gyro_sensitivity_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::P
             return;
         };
         let Ok(doc) = ctx.document() else { return };
-        let mut values = gyro_values(doc.get("gyro").and_then(Item::as_table_like));
+        let mut values = gyro_values(doc.get(keys::GYRO).and_then(Item::as_table_like));
         if toggle.is_active() && values[0] != values[1] {
             values[1] = values[0];
             if !ctx.edit(|doc| set_gyro_numbers(doc, [(GYRO_FIELDS[1], values[0])])) {
@@ -829,7 +843,7 @@ fn calibration_shortcut(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::Pre
         .title("Controller gyro calibration")
         .description("Hold the selected button, then release it and leave the controller still.")
         .build();
-    let shortcut = gyro.and_then(|table| table.get("calibration_hold"));
+    let shortcut = gyro.and_then(|table| table.get(keys::gyro::CALIBRATION_HOLD));
     let current = match shortcut.map(Item::as_table_like) {
         Some(Some(table)) => table.get("button").and_then(Item::as_str),
         None => None,
@@ -850,13 +864,13 @@ fn calibration_shortcut(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::Pre
         move |button| {
             ctx.edit(|doc| {
                 let gyro = doc
-                    .entry("gyro")
+                    .entry(keys::GYRO)
                     .or_insert_with(|| Item::Table(Table::new()))
                     .as_table_like_mut()
                     .ok_or("Edit this gyro configuration in Advanced TOML.")?;
                 if let Some(button) = button {
                     let hold = gyro
-                        .entry("calibration_hold")
+                        .entry(keys::gyro::CALIBRATION_HOLD)
                         .or_insert_with(|| {
                             Item::Value(Value::InlineTable(toml_edit::InlineTable::new()))
                         })
@@ -868,7 +882,7 @@ fn calibration_shortcut(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::Pre
                         hold.insert("button", toml_edit::value(button));
                     }
                 } else {
-                    gyro.remove("calibration_hold");
+                    gyro.remove(keys::gyro::CALIBRATION_HOLD);
                 }
                 Ok(())
             });
@@ -884,7 +898,7 @@ fn display_error(error: Option<&str>, warning: &gtk::Label, reset: &gtk::Button)
 }
 
 pub(crate) fn gyro_table_mut(doc: &mut DocumentMut) -> Result<&mut dyn TableLike, &'static str> {
-    doc.entry("gyro")
+    doc.entry(keys::GYRO)
         .or_insert_with(|| Item::Table(Table::new()))
         .as_table_like_mut()
         .ok_or("Edit this gyro configuration in Advanced TOML.")
@@ -909,12 +923,12 @@ pub fn sticks_page(ctx: &Context) -> gtk::Widget {
     };
     let page = adw::PreferencesPage::new();
     if let Some(gyro) = doc
-        .get("gyro")
+        .get(keys::GYRO)
         .map_or(Some(None), |item| item.as_table_like().map(Some))
     {
         page.add(&flick_group(ctx, gyro));
     }
-    let fallback = number(doc.as_table(), "stick_curve", DEFAULT_STICK_EXPONENT.into());
+    let fallback = f64::from(DEFAULT_STICK_EXPONENT);
     let live_travel = Rc::new(Cell::new(None::<[f64; 2]>));
     let mut plots = Vec::new();
     for (index, ((key, title), side)) in STICK_FIELDS
@@ -1064,16 +1078,12 @@ mod tests {
     }
 
     #[test]
-    fn changing_numbers_preserves_comments_and_shared_fallback() {
-        let mut doc = "version = 1\nstick_curve = 1.5\n[gyro]\nsensitivity_x = 4 # horizontal\n"
+    fn changing_numbers_preserves_comments() {
+        let mut doc = "version = 1\n[gyro]\nsensitivity_x = 4 # horizontal\n"
             .parse::<DocumentMut>()
             .unwrap();
         set_number(doc.as_table_mut(), "stick_curve_left", 0.8);
         set_number(doc["gyro"].as_table_mut().unwrap(), "sensitivity_x", 4.5);
-        assert_eq!(
-            number(doc.as_table(), "stick_curve", DEFAULT_STICK_EXPONENT.into()),
-            1.5
-        );
         assert!(doc.to_string().contains("sensitivity_x = 4.5 # horizontal"));
         assert!(!doc.to_string().contains("stick_curve_right"));
     }

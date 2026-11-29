@@ -27,7 +27,7 @@ use std::{
 };
 
 const MAX_SUBSCRIBERS: usize = 8;
-const CLIENT_TIMEOUT: Duration = Duration::from_secs(2);
+const CLIENT_TIMEOUT: Duration = crate::CLIENT_DEADLINE;
 const READY_ERRORS: PollFlags = PollFlags::POLLERR
     .union(PollFlags::POLLHUP)
     .union(PollFlags::POLLNVAL);

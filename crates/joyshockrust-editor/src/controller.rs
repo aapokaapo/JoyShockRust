@@ -503,13 +503,16 @@ fn gamepad_type_row(ctx: &Context, doc: &DocumentMut) -> adw::PreferencesGroup {
         "Virtual gamepad type",
         current,
         "Use bridge default",
-        [
-            ("generic", "Generic"),
-            ("xbox-series", "Xbox Series X|S"),
-            ("xbox360", "Xbox 360"),
-        ]
-        .into_iter()
-        .map(|(key, label)| (key.into(), label.into())),
+        {
+            use joyshockrust_mapping::gamepad::OutputKind;
+            [
+                (OutputKind::Generic, "Generic"),
+                (OutputKind::XboxSeries, "Xbox Series X|S"),
+                (OutputKind::Xbox360, "Xbox 360"),
+            ]
+            .into_iter()
+            .map(|(kind, label)| (kind.as_str().into(), label.into()))
+        },
         move |kind| {
             ctx.edit(|doc| bindings::set_output_kind(doc, kind));
         },
