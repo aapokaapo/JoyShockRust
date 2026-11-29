@@ -96,11 +96,11 @@ cargo run -p joyshockrust-input --example live_usb_dump -- /dev/hidrawN
 
 ## TOML profiles
 
-Start with the [example profile](profiles/dualsense-edge.example.toml):
+Start with the [example profile](profiles/dualsense-edge.toml):
 
 ```sh
-cargo run --locked -p joyshockrust-linux -- --check-profile profiles/dualsense-edge.example.toml
-cargo run --locked -p joyshockrust-linux -- --profile profiles/dualsense-edge.example.toml
+cargo run --locked -p joyshockrust-linux -- --check-profile profiles/dualsense-edge.toml
+cargo run --locked -p joyshockrust-linux -- --profile profiles/dualsense-edge.toml
 ```
 
 Profiles require `version = 1`. The optional `[gyro]` table enables the gyro

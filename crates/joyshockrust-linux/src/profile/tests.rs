@@ -329,7 +329,7 @@ fn l2_profile_disables_gyro_only_while_digital_trigger_is_held() {
 #[test]
 fn shipped_profile_resolves_sticks_gyro_and_independent_layers() {
     let profile = parse(include_str!(
-        "../../../../profiles/dualsense-edge.example.toml"
+        "../../../../profiles/dualsense-edge.toml"
     ))
     .unwrap();
     assert!(matches!(

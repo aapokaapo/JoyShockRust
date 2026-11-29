@@ -370,7 +370,7 @@ The user reported that Flick Stick worked as expected.
 
 ## TOML profile acceptance
 
-Validate `profiles/dualsense-edge.example.toml` with `--check-profile`,
+Validate `profiles/dualsense-edge.toml` with `--check-profile`,
 then start the bridge with `--profile` on a wired DualSense Edge.
 The example sets Cross to Triangle, L1+Cross to Circle and R1+Cross to
 Square. Its gyro mouse should move only while L2 is held. After stopping
