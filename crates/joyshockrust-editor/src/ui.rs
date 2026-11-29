@@ -1123,8 +1123,8 @@ pub(crate) mod tests {
         let (entry, _) = controls(&reopened, "Vertical");
         entry.set_text("9.5");
         assert_axes(31.25, 9.5);
-        // The gyro response chart and the gyro space illustration.
-        assert_eq!(descendants::<gtk::DrawingArea>(&reopened).len(), 2);
+        // The gyro response chart, the gyro space model and its mouse trace.
+        assert_eq!(descendants::<gtk::DrawingArea>(&reopened).len(), 3);
         let sticks = sensitivity::sticks_page(&ctx);
         let preview = descendants::<adw::PreferencesGroup>(&sticks)
             .into_iter()
