@@ -26,16 +26,38 @@ Correct controller behavior first; then low input-to-output latency, low jitter,
 - No Tokio in the hot path; use it in the control plane only if warranted.
 - Controller hiding through launch-environment settings is **optional, per-game, backend-specific**, never presumed universal.
 
-## Read order for ChatGPT/Codex
-1. [START_HERE.md](START_HERE.md)
-2. [AGENTS.md](AGENTS.md)
-3. [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md)
-4. [ARCHITECTURE.md](ARCHITECTURE.md)
-5. [INPUT_HIDRAW.md](INPUT_HIDRAW.md)
-6. [MOTION_CONTRACT.md](MOTION_CONTRACT.md)
-7. [OUTPUT_AND_VISIBILITY.md](OUTPUT_AND_VISIBILITY.md)
-8. [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
-9. [TESTING_AND_PERFORMANCE.md](TESTING_AND_PERFORMANCE.md)
+## Documentation
+
+- Installation: the [combined desktop setup](#install-the-service-tray-and-editor-together),
+  or the separate [user service](#systemd-user-service) and
+  [desktop tray](#desktop-tray) instructions. For removal, see
+  [Uninstall](#uninstall).
+- Current development focus: the
+  [implementation plan](docs/IMPLEMENTATION_PLAN.md#current-status).
+- What is implemented and how it was checked: the
+  [feature matrix](docs/FEATURE_MATRIX.md) and
+  [current acceptance priorities](docs/TESTING_AND_PERFORMANCE.md#current-acceptance-priorities).
+- A visual tour of the profile editor: the
+  [editor screenshot gallery](docs/EDITOR_SCREENSHOTS.md).
+- Development: the [repository instructions](AGENTS.md),
+  [architecture](docs/ARCHITECTURE.md) and [local checks](#local-checks).
+
+Use `test` for changes under validation and `main` for accepted changes.
+
+Read in this order before changing the design:
+
+1. [AGENTS.md](AGENTS.md)
+2. [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+3. [Architecture](docs/ARCHITECTURE.md)
+4. [hidraw input](docs/INPUT_HIDRAW.md)
+5. [Motion contract](docs/MOTION_CONTRACT.md)
+6. [Output and visibility](docs/OUTPUT_AND_VISIBILITY.md)
+7. [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+8. [Testing and performance](docs/TESTING_AND_PERFORMANCE.md)
+
+The original project investigation is recorded in the
+[Phase 0 reference analysis](docs/REFERENCE_ANALYSIS.md). The
+[decision log](docs/DECISIONS.md) keeps the design decisions.
 
 ## Status
 
@@ -47,7 +69,7 @@ run. See the test record for their scope. Hardware sign-off for the current
 editor and calibrated aim, game-specific compatibility and measured
 performance baselines remain open.
 
-[Implementation plan](IMPLEMENTATION_PLAN.md#current-status) · [Feature matrix](FEATURE_MATRIX.md) · [Acceptance priorities](TESTING_AND_PERFORMANCE.md#current-acceptance-priorities)
+[Implementation plan](docs/IMPLEMENTATION_PLAN.md#current-status) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Acceptance priorities](docs/TESTING_AND_PERFORMANCE.md#current-acceptance-priorities)
 
 ## Local checks
 
@@ -618,7 +640,7 @@ If that cell has no click binding or there is no active contact, the
 ordinary `touchpad` button mapping applies. Region targets go directly to
 the virtual gamepad and may share a target with a physical button. Region
 changes can be applied with `--load-profile` or a service reload.
-[Touchpad acceptance test](TESTING_AND_PERFORMANCE.md#touchpad-grid-acceptance)
+[Touchpad acceptance test](docs/TESTING_AND_PERFORMANCE.md#touchpad-grid-acceptance)
 
 #### Touch region as a gyro input
 
@@ -695,7 +717,7 @@ reports processing, host and device report interval percentiles plus
 timestamp discontinuity counts after handling the requested count.
 Use `--benchmark-timeout SECONDS` to set the report collection deadline.
 The summary also reports CPU time and the process's peak resident memory.
-[Live benchmark instructions](TESTING_AND_PERFORMANCE.md#live-bridge-benchmark)
+[Live benchmark instructions](docs/TESTING_AND_PERFORMANCE.md#live-bridge-benchmark)
 
 ### Optional device access rules
 
@@ -1239,7 +1261,7 @@ cargo run --locked -p joyshockrust-linux -- /dev/hidrawN
 The bridge exposes **JoyShockRust Virtual Gamepad** with standard buttons,
 D-pad, sticks and analog triggers. It releases held controls when the input
 session ends. Games can still see the physical controller. See the
-[uinput and Steam acceptance tests](TESTING_AND_PERFORMANCE.md#virtual-gamepad-acceptance).
+[uinput and Steam acceptance tests](docs/TESTING_AND_PERFORMANCE.md#virtual-gamepad-acceptance).
 
 For modern Xbox output, pass `--gamepad xbox-series` to expose
 **JoyShockRust Virtual Xbox Series X|S Gamepad**. It advertises the wired
@@ -1280,7 +1302,7 @@ effect and you verify the physical pulse. If the pulse is missing, set
 playback writes. The example's `--physical /dev/input/eventN` option uses
 the physical node from `Rumble forwarding ready` to exercise the kernel
 driver directly.
-[Rumble forwarding acceptance](TESTING_AND_PERFORMANCE.md#rumble-forwarding-acceptance)
+[Rumble forwarding acceptance](docs/TESTING_AND_PERFORMANCE.md#rumble-forwarding-acceptance)
 
 Add `--stick-curve 2` to soften small movements on both virtual gamepad
 sticks. The radial curve preserves direction, center, and full travel.
@@ -1313,7 +1335,7 @@ the supported physical DualSense IDs to SDL's ignore list for that process.
 For a Steam title, set its launch options to
 `/absolute/path/to/joyshockrust-linux --launch-sdl -- %command%`.
 The game's input backend determines whether the hint takes effect.
-[Per-game visibility details](OUTPUT_AND_VISIBILITY.md#physical-controller-visibility)
+[Per-game visibility details](docs/OUTPUT_AND_VISIBILITY.md#physical-controller-visibility)
 
 ## DualSense and DualSense Edge over Bluetooth
 
@@ -1370,7 +1392,7 @@ Use `--gyro-chord l1,r1` to aim while holding both buttons, in either order.
 See [bindable controller inputs](#bindable-controller-inputs) for the
 digital button names used by the gyro flags.
 
-[USB gyro test](TESTING_AND_PERFORMANCE.md#usb-gyro-mouse-acceptance)
+[USB gyro test](docs/TESTING_AND_PERFORMANCE.md#usb-gyro-mouse-acceptance)
 
 ## Controller gyroscope calibration
 
@@ -1502,4 +1524,4 @@ uses `threshold_dps`, `accel_start_dps`, `accel_end_dps`, and
 `accel_multiplier` in the same table. Set `accel_enabled` to `true` or
 `false` to control the boost independently. Profiles without this setting
 use acceleration if their multiplier exceeds 1.
-See the [Flick Stick test](TESTING_AND_PERFORMANCE.md#flick-stick-acceptance).
+See the [Flick Stick test](docs/TESTING_AND_PERFORMANCE.md#flick-stick-acceptance).

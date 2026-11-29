@@ -395,7 +395,7 @@ mod tests {
                     thread::sleep(Duration::from_millis(25));
                 }
                 Err(err) => panic!(
-                    "could not read virtual gamepad {}: {err}. See the uinput permissions in TESTING_AND_PERFORMANCE.md",
+                    "could not read virtual gamepad {}: {err}. See the uinput permissions in docs/TESTING_AND_PERFORMANCE.md",
                     node.display()
                 ),
             }

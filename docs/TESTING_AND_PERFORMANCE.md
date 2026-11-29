@@ -401,11 +401,11 @@ and Bluetooth for each supported controller. If a device reports
 diagnostics as the same desktop user. Verify readable hidraw and
 read-write uinput access separately. Check the virtual output with the
 kernel uinput acceptance test. The ACL checks require physical device
-nodes and an active seat. [Optional access setup](README.md#optional-device-access-rules)
+nodes and an active seat. [Optional access setup](../README.md#optional-device-access-rules)
 
 ## User service acceptance
 
-Install and start the unit using the [service instructions](README.md#systemd-user-service).
+Install and start the unit using the [service instructions](../README.md#systemd-user-service).
 With USB disconnected, check that the service is active and its journal
 reports that it is waiting. Connect the Edge, check the journal for the
 connection, and verify the profile drives the virtual gamepad in Steam.
@@ -521,7 +521,7 @@ pulse test. The bridge allows up to one second for the rumble evdev node
 and its permissions to become available. Repeat over the other transport.
 If permissions prevent opening the physical node, check that the bridge names the force feedback
 node in its error and that normal input still works. Install the optional
-[rumble udev rule](README.md#virtual-gamepad-on-linux) in an active local
+[rumble udev rule](../README.md#virtual-gamepad-on-linux) in an active local
 session, reconnect and repeat the test. The ignored `uinput_rumble_gamepad_advertises_ff_rumble`
 test checks the virtual node's capabilities with a writable `/dev/uinput`
 and readable virtual event node. The user confirmed that rumble forwarding
@@ -529,7 +529,7 @@ worked after reconnecting over both USB and Bluetooth with `ecbda68`.
 
 ## Bridge startup profile acceptance
 
-Add the [bridge settings](README.md#toml-profiles) to the active service
+Add the [bridge settings](../README.md#toml-profiles) to the active service
 profile and restart the user service. Check that the Xbox Series gamepad
 appears in Steam and use `rumble_test` to check a pulse. Swap transports
 without restarting the service. The user confirmed that the pulse test
@@ -594,7 +594,7 @@ The user completed four camera turns at a game sensitivity of `1.0` and
 confirmed that the tool printed and saved `real_world_calibration = 44.34375`
 and `in_game_sens = 1.0` to the profile.
 
-Run the [game calibration tool](README.md#game-sensitivity-calibration) in
+Run the [game calibration tool](../README.md#game-sensitivity-calibration) in
 a game with a visible landmark. Use the right stick to complete several
 full camera turns and enter the whole-turn count. Verify that the tool
 prints and saves the calibration values while retaining the other profile
@@ -753,7 +753,7 @@ manual restart after restoring version 1.
 
 ## Touchpad grid acceptance
 
-Add the [two-column example](README.md#touchpad-regions) to a copy of a
+Add the [two-column example](../README.md#touchpad-regions) to a copy of a
 working version 1 profile. Load the copy with
 `joyshockrust-linux --load-profile PATH` while the updated service is
 running. Open Steam's **Test Device Inputs** for the virtual gamepad. Expect
@@ -777,7 +777,7 @@ Record the model, transport and result for each step.
 
 ## Touchpad gyro acceptance
 
-Load the [right-half gyro profile](README.md#touch-region-as-a-gyro-input)
+Load the [right-half gyro profile](../README.md#touch-region-as-a-gyro-input)
 into the running bridge. Rotate the controller while touching the left
 half, then slide your finger to the right half while still rotating.
 Gyro aim should start when your finger enters the right half and stop
@@ -992,7 +992,7 @@ cargo run --locked -p joyshockrust-linux -- --profile profiles/gyro-keyboard.tom
    enabled, move the pointer while holding R2 and check that a desktop
    drag works. Switch profiles or disconnect while R2 is held and
    confirm the mouse button releases.
-9. Add the [keyboard and mouse touchpad example](README.md#touchpad-regions-as-keyboard-and-mouse-inputs).
+9. Add the [keyboard and mouse touchpad example](../README.md#touchpad-regions-as-keyboard-and-mouse-inputs).
    Touch the left half and confirm Tab follows the touch. Lift the finger,
    press down on the right half and verify the left mouse button stays
    held while the pressed finger slides across the grid.
@@ -1148,7 +1148,7 @@ Repeat with the master switch off and check both children keep their
 choices when it is turned back on. Synthetic tests cover the stored file
 and the restore command order.
 
-Install the tray and bridge using the [combined desktop setup](README.md#install-the-service-tray-and-editor-together).
+Install the tray and bridge using the [combined desktop setup](../README.md#install-the-service-tray-and-editor-together).
 Run JoyShockRust from the applications menu in a Wayland session with a
 StatusNotifierItem host. Verify the menu with no controller connected,
 then connect a supported controller over USB and Bluetooth. Check the
@@ -1240,7 +1240,7 @@ Intensity** in the active onboard profile. The earlier USB test
 reported successful HID writes on both sides with this setting **Off**
 and produced no physical resistance. For a repeat test, set both
 travel sliders to the longest position, stop the bridge and run the
-[standalone adaptive trigger test](README.md#desktop-tray) once per
+[standalone adaptive trigger test](../README.md#desktop-tray) once per
 side. Record the transport, whether the report write succeeded and
 whether you felt resistance. Repeat on the other transport if available.
 

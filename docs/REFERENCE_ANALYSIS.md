@@ -1,6 +1,6 @@
 # Phase 0 reference analysis
 
-Phase 0 reviewed 2026-11-22. This record preserves source inspection and the original Phase 0 scope. See the [current input implementation](../INPUT_HIDRAW.md) and [test evidence](../TESTING_AND_PERFORMANCE.md#current-acceptance-priorities) for later changes and user hardware results. The cloud instance had no `/dev/hidraw*`, `/dev/uinput` or `/dev/uhid`. USB wire data, firmware-specific behavior, permissions, cadence and input latency remain unmeasured.
+Phase 0 reviewed 2026-11-22. This record preserves source inspection and the original Phase 0 scope. See the [current input implementation](INPUT_HIDRAW.md) and [test evidence](TESTING_AND_PERFORMANCE.md#current-acceptance-priorities) for later changes and user hardware results. The cloud instance had no `/dev/hidraw*`, `/dev/uinput` or `/dev/uhid`. USB wire data, firmware-specific behavior, permissions, cadence and input latency remain unmeasured.
 
 | Source | Reviewed revision |
 |---|---|
@@ -70,7 +70,7 @@ JoyShockMapper and JoyShockLibrary publish MIT license notices with attribution 
 
 Use one wired DualSense Edge on a Linux host with `hid-playstation` bound. Record distro/kernel, firmware, device profile, bus and VID/PID, USB interface number and HID report descriptor. Record a labelled hidraw trace with monotonic receive times, starting with 30 seconds stationary, then each hat direction, button (including both Fn buttons and paddles), trigger and stick separately, six static orientations, known axis rotations, and disconnect/reconnect. Record the response bytes and length for read-only feature report `0x05`. Keep pairing reports, serials, MAC addresses and unrelated devices out of shared fixtures. Compare decoded values and cadence against the driver's evdev sensor stream, with reasoned tolerances for integer rounding and the different calibration formula. Observe the same action with a simultaneous evdev listener, record what each reader receives, and capture the target user's open results and ACLs.
 
-Use contiguous timestamp and receive-time traces to establish the actual cadence, typical jitter, repeats, observed gaps and reset behavior. Test timestamp wrap synthetically even if the capture does not span it. Measuring angular scale needs a known reference motion. Button and permission results are established only for the observed firmware, profile, kernel and seat. See the [Phase 1 tasks and acceptance tests](../IMPLEMENTATION_PLAN.md#phase-1--minimal-workspace-and-parser).
+Use contiguous timestamp and receive-time traces to establish the actual cadence, typical jitter, repeats, observed gaps and reset behavior. Test timestamp wrap synthetically even if the capture does not span it. Measuring angular scale needs a known reference motion. Button and permission results are established only for the observed firmware, profile, kernel and seat. See the [Phase 1 tasks and acceptance tests](IMPLEMENTATION_PLAN.md#phase-1--minimal-workspace-and-parser).
 
 
 ## Flick Stick configuration references (2026-11-24)

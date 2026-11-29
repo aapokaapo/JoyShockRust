@@ -19,7 +19,7 @@ The IPC crate defines the existing wire keys and codecs. Socket
 lifecycle, addressed versus unnamed request handling, polling and
 preview expiry stay with the bridge. Legacy TOML shapes and field
 precedence, status ordering, socket paths and request sizes retain
-their existing contracts. [IPC codecs](crates/joyshockrust-ipc/src)
+their existing contracts. [IPC codecs](../crates/joyshockrust-ipc/src)
 
 ## One definition for shared names and values
 
@@ -30,7 +30,7 @@ editor need not depend on it. Wire values (status enums, `NONE`,
 `CLIENT_DEADLINE`, socket names) live in `ipc`; file names, paths,
 units, binaries, app IDs and profile keys in `config`; device timing
 in `input`. Files that cannot import a constant (`dist/`) are tied to
-it by a test. [Paths](crates/joyshockrust-config/src/paths.rs)
+it by a test. [Paths](../crates/joyshockrust-config/src/paths.rs)
 
 ## Only the current profile spelling
 
@@ -45,7 +45,7 @@ explicit trigger thresholds that equal a configured stage. Trigger
 bindings with their own thresholds and `full_travel_percent` with
 absolute stages are distinct features, not older spellings, and stay
 supported. A relative `XDG_RUNTIME_DIR` is ignored by every client, and
-the tray reads only the `*_selected` output fields. [Migration](crates/joyshockrust-config/src/migrate.rs)
+the tray reads only the `*_selected` output fields. [Migration](../crates/joyshockrust-config/src/migrate.rs)
 
 ## Portable pointer and virtual gamepad processing
 
@@ -121,7 +121,7 @@ and subscribes again after a restart. [IPC issue](https://github.com/aapokaapo/J
 The IPC crate owns the shared Unix subscription client and server,
 including connection limits and partial I/O. The bridge supplies udev
 inventory and schedules status snapshots at report boundaries. Only
-bridge builds enable the server feature. [Transport](crates/joyshockrust-ipc/src/unix/subscriptions.rs)
+bridge builds enable the server feature. [Transport](../crates/joyshockrust-ipc/src/unix/subscriptions.rs)
 
 ## Typed desktop controls and editor drafts
 
@@ -139,7 +139,7 @@ The codec accepts existing raw, named and path-bearing profile packets.
 Malformed addressed control messages receive the existing rejection reply
 without changing the last profile result. Profile errors are reported
 in profile queue order. Preview senders continue to receive no reply.
-[Command codec](crates/joyshockrust-ipc/src/control.rs) · [IPC issue](https://github.com/aapokaapo/JoyShockRust/issues/17)
+[Command codec](../crates/joyshockrust-ipc/src/control.rs) · [IPC issue](https://github.com/aapokaapo/JoyShockRust/issues/17)
 
 ## ADR-001 — Linux-first Rust 2024
 **Accepted.** New implementation, not direct C++ port. Keep safe Rust and clear module boundaries.
@@ -167,13 +167,13 @@ in profile queue order. Preview senders continue to receive no reply.
 
 ## Phase 0 findings and open decisions
 
-Reviewed 2026-11-22. The existing ADRs stand. Source revisions and physical validation requirements are recorded in the [reference analysis](docs/REFERENCE_ANALYSIS.md).
+Reviewed 2026-11-22. The existing ADRs stand. Source revisions and physical validation requirements are recorded in the [reference analysis](REFERENCE_ANALYSIS.md).
 
 - **Device and interface.** The pinned Linux driver matches USB Sony `054c:0df2` and expects report `0x01` at 64 bytes. The target firmware, actual interface number and endpoint, Edge-specific buttons and physical kernel coexistence still need capture. Select by udev USB ancestry and corroborate with raw fd identity and descriptor evidence. [Linux probe and IDs](https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/hid/hid-playstation.c#L2823-L2907) · [USB parser branch](https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/hid/hid-playstation.c#L1432-L1453)
 - **Timebase.** Preserve raw device ticks and optional receive time separately. Decide cadence ranges and reset/gap thresholds after reviewing continuous captures. Modular wrap is deterministic to test. Missed input and repeated sensor timestamps must be observable. [Linux device time conversion](https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/hid/hid-playstation.c#L1546-L1562)
 - **Calibration.** Keep raw sensor counts until the device-specific conversion has been validated. Linux and SDL use different gyro bias and gain calculations. Choose a conversion after checking the USB feature reply, known orientations and reference motions. Keep factory calibration, runtime bias estimation and bias persistence separate. [Linux calibration](https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/hid/hid-playstation.c#L1052-L1112) · [SDL calibration](https://github.com/libsdl-org/SDL/blob/402fc52af4e731184ad6a704068b5ccd27d8f1b8/src/joystick/hidapi/SDL_hidapi_ps5.c#L617-L675)
 - **Permissions and visibility.** Verify active-seat and headless read access and keep the kernel driver bound. Treat physical/virtual visibility as backend-specific. Device access and filter behavior remain open for the target host. [systemd active-seat ACL](https://github.com/systemd/systemd/blob/781d9d0789379d1ea1f2ecefb804d41e9c8b6c38/src/udev/udev-builtin-uaccess.c#L108-L163) · [SDL filter](https://github.com/libsdl-org/SDL/blob/402fc52af4e731184ad6a704068b5ccd27d8f1b8/include/SDL3/SDL_hints.h#L897-L913)
-- **Workspace and licensing.** Begin with a pure types crate and an input parser crate with no external dependencies. Choose the project distribution license before incorporating external implementation or third-party captures. Record provenance for all shared fixtures. See the [workspace proposal](IMPLEMENTATION_PLAN.md#phase-1--minimal-workspace-and-parser) and [licensing notes](docs/REFERENCE_ANALYSIS.md#licensing-and-reuse).
+- **Workspace and licensing.** Begin with a pure types crate and an input parser crate with no external dependencies. Choose the project distribution license before incorporating external implementation or third-party captures. Record provenance for all shared fixtures. See the [workspace proposal](IMPLEMENTATION_PLAN.md#phase-1--minimal-workspace-and-parser) and [licensing notes](REFERENCE_ANALYSIS.md#licensing-and-reuse).
 
 For changes, add a dated ADR with context, alternatives, consequences and validation plan.
 
@@ -267,13 +267,13 @@ products on USB or Bluetooth. The kernel uses a bus, vendor and product
 prefix when naming those devices. Both rules rely on the distribution's
 seat-late ACL processing and leave device mode assignment to the
 distribution. Keep the optional runtime touchpad grab as the way to
-avoid duplicate desktop pointer input. [Linux HID naming](https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/hid/hid-core.c#L2944-L2948) · [systemd seat-late rule](https://github.com/systemd/systemd/blob/781d9d0789379d1ea1f2ecefb804d41e9c8b6c38/rules.d/73-seat-late.rules.in#L10-L16) · [Device access setup](README.md#optional-device-access-rules)
+avoid duplicate desktop pointer input. [Linux HID naming](https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/drivers/hid/hid-core.c#L2944-L2948) · [systemd seat-late rule](https://github.com/systemd/systemd/blob/781d9d0789379d1ea1f2ecefb804d41e9c8b6c38/rules.d/73-seat-late.rules.in#L10-L16) · [Device access setup](../README.md#optional-device-access-rules)
 
 ## Project license
 
 2026-11-23. JoyShockRust uses MIT for its own source and documentation.
 Retain upstream notices for any reused material and document its source
-before importing it. [Project license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+before importing it. [Project license](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.md)
 
 ## Desktop profile selection
 
@@ -295,7 +295,7 @@ errors are logged and the adopted profile remains active. One profile
 operation runs at a time with up to four queued requests. Excess
 requests receive the existing rejection reply. Status and emulation
 commands can proceed during profile preparation and persistence.
-[Profile worker](crates/joyshockrust-linux/src/reload/profile_work.rs) · [Profile reload acceptance](TESTING_AND_PERFORMANCE.md#profile-reload-acceptance)
+[Profile worker](../crates/joyshockrust-linux/src/reload/profile_work.rs) · [Profile reload acceptance](TESTING_AND_PERFORMANCE.md#profile-reload-acceptance)
 
 Gamepad and gyro mouse selections are process-local and independent.
 The master switch suppresses both outputs while retaining the selections.

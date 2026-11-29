@@ -12,7 +12,7 @@ identities, plus a gyro/Flick Stick mouse and optional profile-driven
 keyboard and mouse outputs. The gamepad can be disabled at runtime or
 replaced when the loaded profile specifies a different identity. Rumble,
 when enabled at startup, uses evdev to forward effects to the physical
-controller. [Linux output setup](README.md#virtual-gamepad-on-linux) · [Hardware evidence](TESTING_AND_PERFORMANCE.md#current-acceptance-priorities)
+controller. [Linux output setup](../README.md#virtual-gamepad-on-linux) · [Hardware evidence](TESTING_AND_PERFORMANCE.md#current-acceptance-priorities)
 
 ## Physical controller visibility
 The daemon reads physical devices through hidraw. Games may also discover the physical controller through evdev, SDL, Steam Input, Wine/Proton or other paths, causing duplicate input.

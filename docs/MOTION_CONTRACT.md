@@ -7,7 +7,7 @@
 `MotionEngine` consumes `ImuSample` values in degrees per second and g.
 The caller applies the device's factory conversion to raw counts before
 calling motion. A separately supplied stationary gyro bias is subtracted
-once. See the [API and example](crates/joyshockrust-motion/src/lib.rs).
+once. See the [API and example](../crates/joyshockrust-motion/src/lib.rs).
 
 Use elapsed nanoseconds within one continuous input segment. The first
 sample establishes a baseline. Later samples integrate angular velocity
@@ -44,7 +44,7 @@ re-anchors using its own last accepted timestamp. Keeping these rules
 preserves the report on which each count is emitted. Changing aim mode
 clears gyro integration and fractional state while retaining the bias.
 The combined replay compares exact per-report counts with the previous
-pipeline. [Pointer implementation](crates/joyshockrust-motion/src/pointer.rs)
+pipeline. [Pointer implementation](../crates/joyshockrust-motion/src/pointer.rs)
 
 ## Determinism
 Identical initial state, configuration and ordered samples must produce identical results on a defined build/numeric environment. No system-clock reads, RNG, I/O, threads or hidden global state. Explicitly define behavior for duplicate/out-of-order timestamps, long gaps, wraparound and invalid samples. Bit-identical cross-architecture floating-point output is not initially promised.
@@ -59,7 +59,7 @@ bridge can estimate bias at session start when requested and no saved
 calibration is available. Guided calibration and the physical hold
 shortcut can persist the correction by controller ID. Subsequent sessions
 prefer that correction. Continuous automatic bias learning remains future
-work. [Linux calibration workflow](README.md#controller-gyroscope-calibration)
+work. [Linux calibration workflow](../README.md#controller-gyroscope-calibration)
 
 ## Performance
 No steady-state heap allocations. Benchmarks must cover high sample rates and worst-case input sequences; mathematical accuracy and stability are more important than micro-optimizations.

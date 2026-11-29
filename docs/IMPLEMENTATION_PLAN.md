@@ -52,12 +52,12 @@ for the physical test sequence and the [feature matrix](FEATURE_MATRIX.md)
 for evidence by feature.
 
 ## Phase 0 — research and feasibility
-Review JoyShockMapper and Linux hid-playstation for scheduling, protocol, calibration, permissions, kernel coexistence, mapping semantics and licensing. The [reference analysis](docs/REFERENCE_ANALYSIS.md) records exact source revisions. The [feature matrix](FEATURE_MATRIX.md) and [decision log](DECISIONS.md) record findings and open items.
+Review JoyShockMapper and Linux hid-playstation for scheduling, protocol, calibration, permissions, kernel coexistence, mapping semantics and licensing. The [reference analysis](REFERENCE_ANALYSIS.md) records exact source revisions. The [feature matrix](FEATURE_MATRIX.md) and [decision log](DECISIONS.md) record findings and open items.
 
 Source review is complete. The stationary USB capture and subsequent Linux tests provide partial hardware evidence. Annotated control and motion captures, a shareable factory calibration reply, and broader permission and coexistence checks remain open.
 
 ## Phase 1 — minimal workspace and parser
-The offline parser milestone covers synthetic replay and the 300-report stationary USB fixture added in `d7da53b`, reviewed 2026-11-22. Captures of individual controls and motion remain pending. The root Cargo workspace uses stable Rust, edition 2024. See the [source-backed USB layout](docs/REFERENCE_ANALYSIS.md#dualsense-edge-usb-input).
+The offline parser milestone covers synthetic replay and the 300-report stationary USB fixture added in `d7da53b`, reviewed 2026-11-22. Captures of individual controls and motion remain pending. The root Cargo workspace uses stable Rust, edition 2024. See the [source-backed USB layout](REFERENCE_ANALYSIS.md#dualsense-edge-usb-input).
 
 | Crate | Initial contents |
 |---|---|
@@ -122,7 +122,7 @@ The user's Fedora tests covered user-service startup, USB reconnect,
 valid and rejected reloads, synchronous systemd reload results and
 atomic preset installation. Controller preferences, the selected profile
 and stationary calibration use separate persistence paths.
-[Profile reload acceptance](TESTING_AND_PERFORMANCE.md#profile-reload-acceptance) · [User service](README.md#systemd-user-service)
+[Profile reload acceptance](TESTING_AND_PERFORMANCE.md#profile-reload-acceptance) · [User service](../README.md#systemd-user-service)
 
 Optional active-seat udev rules cover hidraw and uinput independently.
 Diagnostics determines which fallback the user needs. A desktop host
