@@ -1,77 +1,42 @@
-#[cfg(target_os = "linux")]
 mod adaptive_trigger;
-#[cfg(target_os = "linux")]
 mod benchmark;
-#[cfg(target_os = "linux")]
 mod cli;
-#[cfg(target_os = "linux")]
 mod controller_config;
-#[cfg(target_os = "linux")]
 mod diagnostics;
-#[cfg(target_os = "linux")]
 mod discovery;
-#[cfg(target_os = "linux")]
 mod game_calibration;
-#[cfg(target_os = "linux")]
 mod gamepad;
-#[cfg(target_os = "linux")]
 mod gyro_calibration;
-#[cfg(target_os = "linux")]
 mod gyro_mouse;
-#[cfg(target_os = "linux")]
 mod haptics;
-#[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
 mod hidraw;
-#[cfg(target_os = "linux")]
 mod inventory;
-#[cfg(target_os = "linux")]
 mod keyboard;
-#[cfg(target_os = "linux")]
 mod launch;
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod live_uinput_test;
-#[cfg(target_os = "linux")]
 mod preview_updates;
-#[cfg(target_os = "linux")]
 mod profile;
-#[cfg(target_os = "linux")]
 mod reload;
-#[cfg(target_os = "linux")]
 mod rumble;
-#[cfg(target_os = "linux")]
 mod status;
-#[cfg(target_os = "linux")]
 mod status_updates;
-#[cfg(target_os = "linux")]
 mod systemd;
-#[cfg(target_os = "linux")]
 mod touchpad;
-#[cfg(target_os = "linux")]
 mod trigger_travel;
-
-#[cfg(target_os = "linux")]
 use hidraw::Identity;
-#[cfg(target_os = "linux")]
 use joyshockrust_input::Transport;
-#[cfg(target_os = "linux")]
 use joyshockrust_mapping::gyro_gate;
-#[cfg(target_os = "linux")]
 use std::ops::ControlFlow;
-
-#[cfg(target_os = "linux")]
 fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     cli::run()
 }
-
-#[cfg(target_os = "linux")]
 #[derive(Clone, Copy)]
 struct Emulation {
     master: bool,
     gyro_override: Option<bool>,
 }
-
-#[cfg(target_os = "linux")]
 impl Default for Emulation {
     fn default() -> Self {
         Self {
@@ -80,8 +45,6 @@ impl Default for Emulation {
         }
     }
 }
-
-#[cfg(target_os = "linux")]
 impl Emulation {
     fn gamepad(self, selected: bool) -> bool {
         self.master && selected
@@ -136,8 +99,6 @@ impl Emulation {
         }
     }
 }
-
-#[cfg(target_os = "linux")]
 fn open_mouse(
     input: &std::fs::File,
     transport: Transport,
@@ -157,15 +118,11 @@ fn open_mouse(
     }
     Ok(Some(mouse))
 }
-
-#[cfg(target_os = "linux")]
 struct OpenGamepad {
     device: evdev::uinput::VirtualDevice,
     rumble: Option<rumble::Rumble>,
     feedback: Option<std::os::fd::OwnedFd>,
 }
-
-#[cfg(target_os = "linux")]
 fn open_gamepad(
     input: &std::fs::File,
     bridge: profile::BridgeOptions,
@@ -195,8 +152,6 @@ fn open_gamepad(
         feedback,
     })
 }
-
-#[cfg(target_os = "linux")]
 struct SessionDevice<'a> {
     identity: Identity,
     filter: discovery::ControllerFilter,
@@ -205,8 +160,6 @@ struct SessionDevice<'a> {
     outputs_paused: Option<&'a std::cell::Cell<bool>>,
     emulation: &'a mut Emulation,
 }
-
-#[cfg(target_os = "linux")]
 fn serve_session(
     input: &mut std::fs::File,
     runtime: &mut profile::RuntimeOptions,
@@ -651,8 +604,6 @@ fn serve_session(
     }
     result.map(|_| None)
 }
-
-#[cfg(target_os = "linux")]
 fn map_gamepad_controls(
     runtime: &profile::RuntimeOptions,
     active_gyro: Option<gyro_mouse::Options>,
@@ -682,33 +633,19 @@ fn map_gamepad_controls(
         touch_click,
     )
 }
-
-#[cfg(not(target_os = "linux"))]
-fn main() {
-    eprintln!("joyshockrust-linux requires Linux hidraw and uinput");
-    std::process::exit(1);
-}
-
-#[cfg(target_os = "linux")]
 enum SessionEvent<'a> {
     Report(joyshockrust_input::InputReport),
     Feedback,
     Reload(reload::Request<'a>),
     KeyboardDeadline(std::time::Instant),
 }
-
-#[cfg(target_os = "linux")]
 const REPORT_BATCH_LIMIT: u64 = 32;
-
-#[cfg(target_os = "linux")]
 #[derive(Default)]
 struct ReportTimers<'a> {
     measurement: Option<&'a mut benchmark::Benchmark>,
     stop_at: Option<std::time::Instant>,
     keyboard: Option<&'a std::cell::Cell<Option<std::time::Instant>>>,
 }
-
-#[cfg(target_os = "linux")]
 fn forward_reports<'a>(
     input: &mut std::fs::File,
     identity: Identity,
@@ -847,7 +784,7 @@ fn forward_reports<'a>(
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use std::{
         fs::File,

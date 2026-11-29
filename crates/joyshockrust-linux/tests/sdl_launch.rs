@@ -1,5 +1,3 @@
-#![cfg(target_os = "linux")]
-
 use std::process::Command;
 
 const IGNORE: &str = "SDL_GAMECONTROLLER_IGNORE_DEVICES";
