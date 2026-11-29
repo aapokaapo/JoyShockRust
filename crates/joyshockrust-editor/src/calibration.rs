@@ -21,7 +21,7 @@ pub fn run(
 ) -> Result<(), Box<dyn Error>> {
     gtk::gdk::set_allowed_backends("wayland");
     let application = adw::Application::builder()
-        .application_id("io.github.aapokaapo.JoyShockRust.Calibration")
+        .application_id(joyshockrust_config::paths::CALIBRATION_APP_ID)
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     application.connect_activate(move |application| {
@@ -29,7 +29,9 @@ pub fn run(
             open_window(application, socket.clone(), game.clone(), node.clone());
         session.watch_controller(&window);
     });
-    if application.run_with_args(&["joyshockrust-editor"]) != glib::ExitCode::SUCCESS {
+    if application.run_with_args(&[joyshockrust_config::paths::EDITOR_BINARY])
+        != glib::ExitCode::SUCCESS
+    {
         return Err("Could not start calibration in a Wayland session".into());
     }
     Ok(())

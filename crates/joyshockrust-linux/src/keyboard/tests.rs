@@ -5,7 +5,7 @@ use joyshockrust_input::{DeviceModel, TouchContact, Transport, parse_report};
 
 use super::*;
 
-const TAP_KEY_TIME: Duration = Duration::from_millis(30);
+use joyshockrust_mapping::keyboard::TAP_KEY_TIME;
 
 fn config(bindings: &str) -> Config {
     crate::profile::parse(&format!("version = 1\n{bindings}"))

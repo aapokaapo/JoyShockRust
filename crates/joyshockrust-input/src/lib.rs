@@ -15,7 +15,9 @@ pub use calibration::{
     DUALSENSE_USB_CALIBRATION_REPORT_LEN, FactoryCalibration, UsbFactoryCalibration,
 };
 pub use timebase::{ImuStream, TimedImu};
-pub use timebase::{InvalidForwardLimit, Timebase, TimestampUpdate, ticks_in_nanoseconds};
+pub use timebase::{
+    InvalidForwardLimit, MAX_SENSOR_GAP_NS, Timebase, TimestampUpdate, ticks_in_nanoseconds,
+};
 
 /// The frame size including the numbered HID report ID.
 pub const DUALSENSE_EDGE_USB_REPORT_LEN: usize = 64;

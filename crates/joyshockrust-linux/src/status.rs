@@ -586,7 +586,7 @@ pub(crate) fn connect(path: Option<&Path>, socket_name: &str) -> io::Result<Unix
             format!("could not connect to {}: {err}", path.display()),
         )
     })?;
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_read_timeout(Some(joyshockrust_ipc::CLIENT_DEADLINE))?;
     Ok(stream)
 }
 

@@ -12,13 +12,13 @@ pub enum Selection {
 }
 
 impl Selection {
+    pub const ALL: [Self; 3] = [Self::Usb, Self::Bluetooth, Self::Auto];
+
     pub fn parse(value: &str) -> Result<Self, &'static str> {
-        match value {
-            "usb" => Ok(Self::Usb),
-            "bluetooth" => Ok(Self::Bluetooth),
-            "auto" => Ok(Self::Auto),
-            _ => Err("expected usb, bluetooth or auto"),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|selection| selection.as_str() == value)
+            .ok_or("expected usb, bluetooth or auto")
     }
 
     pub fn as_str(self) -> &'static str {
@@ -50,13 +50,13 @@ pub enum ModelSelection {
 }
 
 impl ModelSelection {
+    pub const ALL: [Self; 3] = [Self::Any, Self::DualSense, Self::DualSenseEdge];
+
     pub fn parse(value: &str) -> Result<Self, &'static str> {
-        match value {
-            "any" => Ok(Self::Any),
-            "dualsense" => Ok(Self::DualSense),
-            "dualsense-edge" => Ok(Self::DualSenseEdge),
-            _ => Err("expected any, dualsense or dualsense-edge"),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|model| model.as_str() == value)
+            .ok_or("expected any, dualsense or dualsense-edge")
     }
 
     pub fn as_str(self) -> &'static str {
@@ -114,5 +114,33 @@ impl fmt::Display for ControllerId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let [a, b, c, d, e, f] = self.0;
         write!(formatter, "{a:02x}:{b:02x}:{c:02x}:{d:02x}:{e:02x}:{f:02x}")
+    }
+}
+
+#[cfg(all(test, feature = "profile"))]
+mod serde_name_tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Wrapper<T> {
+        value: T,
+    }
+
+    fn deserialize<T: serde::de::DeserializeOwned>(name: &str) -> T {
+        toml::from_str::<Wrapper<T>>(&format!("value = \"{name}\""))
+            .unwrap()
+            .value
+    }
+
+    #[test]
+    fn parse_and_serde_share_the_same_names() {
+        for selection in Selection::ALL {
+            assert_eq!(deserialize::<Selection>(selection.as_str()), selection);
+            assert_eq!(Selection::parse(selection.as_str()), Ok(selection));
+        }
+        for model in ModelSelection::ALL {
+            assert_eq!(deserialize::<ModelSelection>(model.as_str()), model);
+            assert_eq!(ModelSelection::parse(model.as_str()), Ok(model));
+        }
     }
 }

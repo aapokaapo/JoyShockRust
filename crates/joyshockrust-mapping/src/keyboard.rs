@@ -75,7 +75,8 @@ impl Event {
     }
 }
 
-const TAP_KEY_TIME: Duration = Duration::from_millis(30);
+/// How long a tapped key stays down before its release is sent.
+pub const TAP_KEY_TIME: Duration = Duration::from_millis(30);
 const SCROLL_REPEAT_TIME: Duration = Duration::from_millis(100);
 const WHEEL_AXES: [RelativeAxis; 2] = [RelativeAxis::Wheel, RelativeAxis::HorizontalWheel];
 const POINTER_AXES: [RelativeAxis; 2] = [RelativeAxis::X, RelativeAxis::Y];

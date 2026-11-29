@@ -20,6 +20,20 @@ pub const GYRO_CALIBRATION_DIRECTORY: &str = "gyro-calibration";
 /// The tray's remembered virtual output choices.
 pub const OUTPUTS_FILE: &str = "outputs";
 pub const DESKTOP_APP_ID: &str = "io.github.aapokaapo.JoyShockRust";
+/// The calibration window runs as its own, non-unique application.
+pub const CALIBRATION_APP_ID: &str = "io.github.aapokaapo.JoyShockRust.Calibration";
+/// Installed binaries, found next to each other.
+pub const BRIDGE_BINARY: &str = "joyshockrust-linux";
+pub const EDITOR_BINARY: &str = "joyshockrust-editor";
+/// systemd user units shipped in `dist/systemd`.
+pub const BRIDGE_UNIT: &str = "joyshockrust.service";
+pub const TRAY_UNIT: &str = "joyshockrust-tray.service";
+pub const LAUNCH_UNIT: &str = "joyshockrust-launch.service";
+
+/// `<DESKTOP_APP_ID>.desktop`, the launcher and autostart entry's file name.
+pub fn desktop_file_name() -> String {
+    format!("{DESKTOP_APP_ID}.desktop")
+}
 
 pub fn absolute_env(name: &str) -> Option<PathBuf> {
     env::var_os(name)
@@ -98,6 +112,15 @@ pub fn profile_paths(directory: &Path, startup: Option<&Path>) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shipped_unit_and_desktop_files_carry_these_names() {
+        let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist");
+        for unit in [BRIDGE_UNIT, TRAY_UNIT, LAUNCH_UNIT] {
+            assert!(dist.join("systemd").join(unit).is_file(), "{unit}");
+        }
+        assert!(dist.join("desktop").join(desktop_file_name()).is_file());
+    }
 
     #[test]
     fn absolute_xdg_can_replace_home_and_relative_xdg_falls_back() {

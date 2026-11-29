@@ -20,6 +20,10 @@ macro_rules! load_suffix {
     };
 }
 
+/// How long either side of a local socket waits for the other before giving
+/// up on that peer. Clients and the bridge's servers use the same value.
+pub const CLIENT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(2);
+
 pub const STATUS_SOCKET: &str = "status.sock";
 pub const RELOAD_SOCKET: &str = reload_socket!();
 pub const LOAD_SUFFIX: &str = load_suffix!();

@@ -14,7 +14,6 @@ use std::{
     },
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
-    time::Duration,
 };
 
 use crate::control::{
@@ -80,7 +79,7 @@ impl ControlClient {
                 format!("could not connect to {}: {err}", self.path.display()),
             )
         })?;
-        let timeout = Some(Duration::from_secs(2));
+        let timeout = Some(crate::CLIENT_DEADLINE);
         socket.set_write_timeout(timeout)?;
         socket.set_read_timeout(timeout)?;
         socket.send(payload)?;

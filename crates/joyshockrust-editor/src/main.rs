@@ -325,7 +325,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(window) => window.present(),
         None => ui::open_window(app, editor.clone()),
     });
-    if app.run_with_args(&["joyshockrust-editor"]) != adw::glib::ExitCode::SUCCESS {
+    if app.run_with_args(&[paths::EDITOR_BINARY]) != adw::glib::ExitCode::SUCCESS {
         return Err("Could not start the profile editor in a Wayland session".into());
     }
     Ok(())

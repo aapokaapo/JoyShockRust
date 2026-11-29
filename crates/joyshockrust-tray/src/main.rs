@@ -35,13 +35,9 @@ use ksni::{
     menu::{CheckmarkItem, StandardItem, SubMenu},
 };
 
-const BRIDGE_SERVICE: &str = "joyshockrust.service";
-const DESKTOP_ID: &str = "io.github.aapokaapo.JoyShockRust.desktop";
+/// Named after `paths::DESKTOP_APP_ID`; a test checks that they agree.
 const DESKTOP_ENTRY: &str =
     include_str!("../../../dist/desktop/io.github.aapokaapo.JoyShockRust.desktop");
-/// Login autostart only brings up the tray and the bridge, not the editor
-/// window that the application launcher opens.
-const AUTOSTART_EXEC: &str = "Exec=systemctl --user start joyshockrust-tray.service";
 const REFRESH: Duration = Duration::from_secs(1);
 const PROFILE_REFRESH: Duration = Duration::from_secs(4);
 
@@ -466,7 +462,9 @@ struct Desktop {
 
 impl Desktop {
     fn autostart_file(&self) -> PathBuf {
-        self.config.join("autostart").join(DESKTOP_ID)
+        self.config
+            .join("autostart")
+            .join(paths::desktop_file_name())
     }
 
     fn outputs_file(&self) -> PathBuf {
@@ -494,7 +492,7 @@ impl Desktop {
             .as_deref()
             .filter(|node| hidraw_device_name(node))
             .ok_or_else(|| io::Error::other("connect a controller to calibrate"))?;
-        let mut dialog = Command::new(self.bridge.with_file_name("joyshockrust-editor"));
+        let mut dialog = Command::new(self.bridge.with_file_name(paths::EDITOR_BINARY));
         if game {
             dialog.args(["--calibrate-game-select", node]);
             if let Some(profile) = &status.active_profile {
@@ -516,7 +514,7 @@ impl Desktop {
             .as_ref()
             .and_then(|status| status.active_profile.as_ref())
             .filter(|path| path.is_file());
-        Command::new(self.bridge.with_file_name("joyshockrust-editor"))
+        Command::new(self.bridge.with_file_name(paths::EDITOR_BINARY))
             .args(path)
             .spawn()
     }
@@ -580,12 +578,19 @@ impl Desktop {
     }
 }
 
+/// Login autostart only brings up the tray and the bridge, not the editor
+/// window that the application launcher opens.
+fn autostart_exec() -> String {
+    format!("Exec=systemctl --user start {}", paths::TRAY_UNIT)
+}
+
 fn autostart_entry() -> String {
+    let exec = autostart_exec();
     DESKTOP_ENTRY
         .lines()
         .map(|line| {
             if line.starts_with("Exec=") {
-                AUTOSTART_EXEC
+                exec.as_str()
             } else {
                 line
             }
@@ -614,7 +619,7 @@ fn output(command: &mut Command) -> io::Result<String> {
 }
 
 fn bridge_service(action: &str) -> io::Result<()> {
-    output(Command::new("systemctl").args(["--user", action, BRIDGE_SERVICE])).map(|_| ())
+    output(Command::new("systemctl").args(["--user", action, paths::BRIDGE_UNIT])).map(|_| ())
 }
 
 /// Wait for a short-lived child without blocking the tray loop.
@@ -648,7 +653,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let home = paths::absolute_env("HOME").ok_or("HOME must be an absolute path")?;
     let desktop = Desktop {
-        bridge: env::current_exe()?.with_file_name("joyshockrust-linux"),
+        bridge: env::current_exe()?.with_file_name(paths::BRIDGE_BINARY),
         config: paths::config_home(paths::absolute_env("XDG_CONFIG_HOME"), Some(home))
             .expect("absolute home has a config fallback"),
         status_socket: paths::runtime_socket(STATUS_SOCKET, true)
@@ -832,13 +837,17 @@ mod tests {
     #[test]
     fn login_autostart_starts_the_tray_without_opening_the_editor() {
         let entry = autostart_entry();
-        assert!(DESKTOP_ENTRY.contains("joyshockrust-launch.service"));
+        assert!(DESKTOP_ENTRY.contains(&format!(
+            "Exec=systemctl --user start {}\n",
+            paths::LAUNCH_UNIT
+        )));
+        assert!(DESKTOP_ENTRY.contains(&format!("Icon={}\n", paths::DESKTOP_APP_ID)));
         assert_eq!(
             entry
                 .lines()
                 .filter(|line| line.starts_with("Exec="))
                 .collect::<Vec<_>>(),
-            [AUTOSTART_EXEC]
+            [autostart_exec()]
         );
         assert_eq!(entry.lines().count(), DESKTOP_ENTRY.lines().count());
         assert!(entry.contains("Name=JoyShockRust\n"));

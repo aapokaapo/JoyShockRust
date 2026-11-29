@@ -129,7 +129,7 @@ impl Default for MotionConfig {
         Self {
             sensitivity_x: 1.0,
             sensitivity_y: 1.0,
-            max_gap_ns: 50_000_000,
+            max_gap_ns: joyshockrust_input::MAX_SENSOR_GAP_NS,
         }
     }
 }
