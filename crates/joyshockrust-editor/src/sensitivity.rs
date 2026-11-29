@@ -213,8 +213,9 @@ fn aim_mode_group(ctx: &Context, gyro: Option<&dyn TableLike>) -> adw::Preferenc
         .and_then(|table| table.get("aim_mode"))
         .and_then(Item::as_str)
         .unwrap_or(AimMode::default().as_str());
+    let live = ctx.live.clone();
     let ctx = ctx.clone();
-    crate::gyro_space::group(current, move |mode| {
+    crate::gyro_space::group(current, &live, move |mode| {
         ctx.edit(|doc| {
             let gyro = gyro_table_mut(doc)?;
             let value = Value::from(mode);

@@ -925,9 +925,15 @@ projection, and `sensor-fusion` remains accepted for it. World lean
 projects onto the horizontal axis in the controller's yaw-roll plane.
 Pitch uses the device X axis in local and player space and the horizontal
 X projection in world space. Gravity modes fall back to the matching
-local axis until gravity is known. The editor shows a description and an
-animated 3D sketch of each space, which stays still when GTK animations
-are disabled. The axis signs assume PlayStation device axes, with Y up
+local axis until gravity is known. The editor shows a description and a
+shaded 3D controller model with each space's axes. The model follows the
+bridge's live calibrated IMU preview: gyro rates rotate it, the
+accelerometer pulls its tilt toward gravity with a 0.4 s time constant,
+and its heading recentres over about 3 s because there is no magnetometer.
+The preview carries only the latest reading, so the editor integrates it
+over the time between updates and restarts from gravity after a 100 ms
+pause. Without live data it plays a demonstration sway, which stays
+still when GTK animations are disabled. The axis signs assume PlayStation device axes, with Y up
 and Z toward the player when the controller is flat, and still need a
 physical check for roll and lean.
 [GyroWiki player space article, reviewed 2026-11-29](http://gyrowiki.jibbsmart.com/blog:player-space-gyro-and-alternatives-explained),
