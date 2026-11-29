@@ -273,11 +273,11 @@ impl GyroAim {
             }
             return [0; 2];
         }
-        let aim_delta = match self.mode {
-            AimMode::Gyro => self
-                .motion
-                .process_gyro_aim(timestamp_ns, sample.gyro_dps()),
-            AimMode::SensorFusion => self.motion.process_fused_aim(calibrated_sample()),
+        let aim_delta = if self.mode.uses_gravity() {
+            self.motion.process_aim(self.mode, calibrated_sample())
+        } else {
+            self.motion
+                .process_local_aim(self.mode, timestamp_ns, sample.gyro_dps())
         };
         let Ok(aim_delta) = aim_delta else {
             self.reset_motion();
@@ -523,7 +523,7 @@ mod tests {
 
         assert_eq!(aim.advance_gyro(turn(0, 1608), true), [0; 2]);
         assert_eq!(aim.advance_gyro(turn(10, 1608), true), [0; 2]);
-        aim.gyro.set_mode(AimMode::SensorFusion);
+        aim.gyro.set_mode(AimMode::WorldTurn);
         assert_eq!(aim.advance_gyro(turn(20, 1608), true), [0; 2]);
         assert_eq!(aim.advance_gyro(turn(30, 1608), true), [-4, 0]);
         aim.advance_gyro(turn(40, 8), true);

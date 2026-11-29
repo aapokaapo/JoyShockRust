@@ -104,8 +104,10 @@ cargo run --locked -p joyshockrust-linux -- --profile profiles/dualsense-edge.ex
 ```
 
 Profiles require `version = 1`. The optional `[gyro]` table enables the gyro
-mouse. Use `aim_mode = "gyro"` or `aim_mode = "sensor-fusion"` in that
-table. The optional `[gyro.binding]` table takes `mode` and `input`. Modes are
+mouse. Its `aim_mode` picks the gyro space: `gyro` (local yaw, the
+default), `local-roll`, `local-combined`, `player-turn`, `player-lean`,
+`world-turn` or `world-lean`. The older `sensor-fusion` value selects
+`world-turn`. The optional `[gyro.binding]` table takes `mode` and `input`. Modes are
 `hold`, `disable-while-held`, `toggle`, `tap-hold`, `double-tap`, `chord`
 and `trigger`. Input names a digital button, a touch region, a chord, or an
 analog trigger, depending on the mode. The [gyro-except-L2 profile](profiles/gyro-except-l2.toml)

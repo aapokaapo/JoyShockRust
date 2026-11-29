@@ -29,19 +29,57 @@ mod stationary_calibration;
 pub mod stick_response;
 pub use stationary_calibration::StationaryCalibration;
 
+/// How controller rotation becomes horizontal and vertical aim.
+///
+/// The names follow JoyShockMapper's `GYRO_SPACE` and Steam Input's
+/// gyro turn axis options. Local spaces use only the controller's own axes.
+/// Player and world spaces use the estimated gravity direction and fall
+/// back to the matching local axis until gravity is known.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum AimMode {
+    /// Local space: yaw turns, pitch looks up and down.
     #[default]
     Gyro,
-    SensorFusion,
+    /// Local space: roll turns, pitch looks up and down.
+    LocalRoll,
+    /// Local space: yaw and roll combined, as in Steam Input's local space.
+    LocalCombined,
+    /// Player space: turning about the player's vertical axis.
+    PlayerTurn,
+    /// Player space: leaning about the player's forward axis.
+    PlayerLean,
+    /// World space: turning strictly about gravity.
+    WorldTurn,
+    /// World space: leaning strictly about the horizontal forward axis.
+    WorldLean,
 }
 
 impl AimMode {
+    pub const ALL: [Self; 7] = [
+        Self::Gyro,
+        Self::LocalRoll,
+        Self::LocalCombined,
+        Self::PlayerTurn,
+        Self::PlayerLean,
+        Self::WorldTurn,
+        Self::WorldLean,
+    ];
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Gyro => "gyro",
-            Self::SensorFusion => "sensor-fusion",
+            Self::LocalRoll => "local-roll",
+            Self::LocalCombined => "local-combined",
+            Self::PlayerTurn => "player-turn",
+            Self::PlayerLean => "player-lean",
+            Self::WorldTurn => "world-turn",
+            Self::WorldLean => "world-lean",
         }
+    }
+
+    /// Whether this mode needs the accelerometer's gravity estimate.
+    pub const fn uses_gravity(self) -> bool {
+        !matches!(self, Self::Gyro | Self::LocalRoll | Self::LocalCombined)
     }
 }
 
@@ -50,12 +88,24 @@ impl std::str::FromStr for AimMode {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
-            "gyro" => Ok(Self::Gyro),
-            "sensor-fusion" => Ok(Self::SensorFusion),
-            _ => Err("gyro.aim_mode must be gyro or sensor-fusion"),
+            // Earlier profiles named world turn space after its implementation.
+            "sensor-fusion" => Ok(Self::WorldTurn),
+            "local-yaw" => Ok(Self::Gyro),
+            _ => Self::ALL
+                .into_iter()
+                .find(|mode| mode.as_str() == value)
+                .ok_or(
+                    "gyro.aim_mode must be gyro, local-roll, local-combined, player-turn, \
+                     player-lean, world-turn or world-lean",
+                ),
         }
     }
 }
+
+/// Player space accepts rotation axes within about 60 degrees of the player's
+/// turn or lean axis at full strength. JoyShockMapper uses the same factor.
+/// [Source reviewed 2026-11-29](http://gyrowiki.jibbsmart.com/blog:player-space-gyro-and-alternatives-explained)
+pub const PLAYER_SPACE_RELAX_FACTOR: f64 = 2.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ImuSample {
@@ -196,22 +246,48 @@ impl MotionEngine {
 
     /// Frame gyro aim using gravity estimated from gyro and accelerometer.
     /// Uses device axes until the first trustworthy gravity measurement.
+    /// This is world turn space.
     pub fn process_fused_aim(&mut self, sample: ImuSample) -> Result<[f32; 2], MotionError> {
+        self.process_aim(AimMode::WorldTurn, sample)
+    }
+
+    /// Integrate one sample in the requested aim space.
+    pub fn process_aim(
+        &mut self,
+        mode: AimMode,
+        sample: ImuSample,
+    ) -> Result<[f32; 2], MotionError> {
+        if !mode.uses_gravity() {
+            return self.process_local_aim(mode, sample.timestamp_ns, sample.gyro_dps);
+        }
         let step = self.integrate(sample.timestamp_ns, sample.gyro_dps)?;
         let previous_gravity = self.gravity;
         let accel = in_range(sample.accel_g, MAX_ACCEL_G).then_some(sample.accel_g);
         self.update_gravity(&step, accel);
         let Some(gravity) = self.gravity else {
-            return Ok(self.device_aim(&step));
+            let local = if matches!(mode, AimMode::PlayerLean | AimMode::WorldLean) {
+                AimMode::LocalRoll
+            } else {
+                AimMode::Gyro
+            };
+            return Ok(self.scale_aim(&step, local_rates(local, step.average_gyro)));
         };
         let gravity = previous_gravity
             .and_then(|previous| normalized(std::array::from_fn(|i| previous[i] + gravity[i])))
             .unwrap_or(gravity);
-        let yaw = dot(step.average_gyro, gravity);
-        // Project onto the controller's right axis in the horizontal plane.
-        // The pitch contribution fades as this axis approaches vertical.
-        let pitch = step.average_gyro[0] - gravity[0] * yaw;
-        Ok(self.scale_aim(&step, [yaw, pitch]))
+        Ok(self.scale_aim(&step, gravity_rates(mode, step.average_gyro, gravity)))
+    }
+
+    /// Integrate calibrated gyro rates in one of the local spaces.
+    /// Gravity modes use local yaw here because no accelerometer is supplied.
+    pub fn process_local_aim(
+        &mut self,
+        mode: AimMode,
+        timestamp_ns: u64,
+        gyro_dps: [f32; 3],
+    ) -> Result<[f32; 2], MotionError> {
+        let step = self.integrate(timestamp_ns, gyro_dps)?;
+        Ok(self.scale_aim(&step, local_rates(mode, step.average_gyro)))
     }
 
     fn device_aim(&self, step: &IntegrationStep) -> [f32; 2] {
@@ -288,6 +364,66 @@ impl MotionEngine {
             None => measured_gravity,
         };
         magnitude
+    }
+}
+
+/// Horizontal and vertical rates in the controller's own axes.
+/// Device X is pitch, Y is yaw and Z is roll.
+fn local_rates(mode: AimMode, [pitch, yaw, roll]: [f64; 3]) -> [f64; 2] {
+    let horizontal = match mode {
+        AimMode::LocalRoll => roll,
+        AimMode::LocalCombined => {
+            // Steam and Overwatch style: full speed from either axis, with
+            // the direction of whichever axis is turning more.
+            let sign = if yaw.abs() >= roll.abs() { yaw } else { roll };
+            yaw.hypot(roll).copysign(sign)
+        }
+        _ => yaw,
+    };
+    [horizontal, pitch]
+}
+
+/// Horizontal and vertical rates using `up`, the unit vector opposite to
+/// gravity in device axes.
+fn gravity_rates(mode: AimMode, gyro: [f64; 3], up: [f64; 3]) -> [f64; 2] {
+    let [pitch, yaw, roll] = gyro;
+    // The horizontal axis in the controller's yaw-roll plane, perpendicular
+    // to `up`. It equals the roll axis when the controller lies flat, and its
+    // length shrinks as the controller rolls onto its side.
+    let lean_axis = [0.0, -up[2], up[1]];
+    match mode {
+        AimMode::PlayerTurn | AimMode::PlayerLean => {
+            // Gravity only picks the direction and limits off-axis rotation,
+            // so gravity error does not bend the aim.
+            let axis = if mode == AimMode::PlayerTurn {
+                up
+            } else {
+                lean_axis
+            };
+            let world = yaw * axis[1] + roll * axis[2];
+            let limit = yaw.hypot(roll);
+            let horizontal = (world.abs() * PLAYER_SPACE_RELAX_FACTOR)
+                .min(limit)
+                .copysign(world);
+            [horizontal, pitch]
+        }
+        _ => {
+            // World lean uses the horizontal lean axis without relaxation,
+            // so it fades as the controller rolls onto its side.
+            let axis = if mode == AimMode::WorldLean {
+                lean_axis
+            } else {
+                up
+            };
+            let horizontal = dot(gyro, axis);
+            // Pitch about the controller's right axis in the horizontal plane.
+            // The contribution fades as this axis approaches vertical.
+            let pitch = dot(
+                gyro,
+                std::array::from_fn(|i| [1.0, 0.0, 0.0][i] - up[i] * up[0]),
+            );
+            [horizontal, pitch]
+        }
     }
 }
 

@@ -929,10 +929,16 @@ pub(crate) mod tests {
             .find(|row| row.title() == "Aim mode")
             .unwrap();
         assert_eq!(aim_mode.selected(), 0);
-        pick("Aim mode", "Sensor fusion aim");
+        pick("Aim mode", "Player · Turn");
         assert_eq!(
             ctx.document().unwrap()["gyro"]["aim_mode"].as_str(),
-            Some("sensor-fusion")
+            Some("player-turn")
+        );
+        let description = crate::gyro_space::describe(joyshockrust_motion::AimMode::PlayerTurn).1;
+        assert!(
+            descendants::<gtk::Label>(&page)
+                .iter()
+                .any(|label| label.text() == description)
         );
         let rebuilt = sensitivity::gyro_page(&ctx);
         assert_eq!(
@@ -941,9 +947,9 @@ pub(crate) mod tests {
                 .find(|row| row.title() == "Aim mode")
                 .unwrap()
                 .selected(),
-            1,
+            3,
         );
-        pick("Aim mode", "Gyro aim");
+        pick("Aim mode", "Local · Yaw");
         assert_eq!(
             ctx.document().unwrap()["gyro"]["aim_mode"].as_str(),
             Some("gyro")
@@ -1117,7 +1123,8 @@ pub(crate) mod tests {
         let (entry, _) = controls(&reopened, "Vertical");
         entry.set_text("9.5");
         assert_axes(31.25, 9.5);
-        assert_eq!(descendants::<gtk::DrawingArea>(&reopened).len(), 1);
+        // The gyro response chart and the gyro space illustration.
+        assert_eq!(descendants::<gtk::DrawingArea>(&reopened).len(), 2);
         let sticks = sensitivity::sticks_page(&ctx);
         let preview = descendants::<adw::PreferencesGroup>(&sticks)
             .into_iter()
