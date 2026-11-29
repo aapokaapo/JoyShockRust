@@ -1,5 +1,6 @@
 use joyshockrust_config::{
     controller::{ModelSelection, Selection},
+    outputs::OutputChoices,
     paths::{self, APP_DIRECTORY, PROFILE_FILE, PROFILES_DIRECTORY},
 };
 use joyshockrust_ipc::{
@@ -54,6 +55,9 @@ struct Status {
     emulation_master: Option<bool>,
     gamepad_selected: Option<bool>,
     gyro_mouse_selected: Option<bool>,
+    /// Changes when the bridge restarts, so remembered output choices are
+    /// sent to every new bridge process.
+    bridge: u128,
 }
 
 impl Status {
@@ -134,7 +138,62 @@ impl Status {
                 .or_else(|| enabled(Field::VirtualGamepadEnabled)),
             gyro_mouse_selected: enabled(Field::GyroMouseSelected)
                 .or_else(|| enabled(Field::GyroMouseEnabled)),
+            bridge: 0,
         })
+    }
+}
+
+/// Commands that bring a bridge's output switches in line with the choices
+/// the user made in an earlier session, in an order the bridge accepts. The
+/// bridge rejects individual switches while the master switch is off.
+/// Returns `None` while outputs are paused, so restoring waits until the
+/// pause ends.
+fn restore_commands(choices: OutputChoices, status: &Status) -> Option<Vec<(OutputTarget, bool)>> {
+    if status.outputs_paused {
+        return None;
+    }
+    let master_on = status.emulation_master.unwrap_or(true);
+    let master = choices
+        .master
+        .filter(|&wanted| status.emulation_master != Some(wanted));
+    let children = [
+        (
+            OutputTarget::Gamepad,
+            choices.gamepad,
+            status.gamepad_selected,
+        ),
+        (
+            OutputTarget::GyroMouse,
+            choices.gyro_mouse,
+            status.gyro_mouse_selected,
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(target, wanted, current)| {
+        wanted
+            .filter(|&wanted| current != Some(wanted))
+            .map(|wanted| (target, wanted))
+    });
+    let mut commands = Vec::new();
+    if master_on {
+        commands.extend(children);
+        commands.extend(master.map(|wanted| (OutputTarget::Master, wanted)));
+    } else if master == Some(true) {
+        commands.push((OutputTarget::Master, true));
+        commands.extend(children);
+    }
+    Some(commands)
+}
+
+fn remember(choices: &mut OutputChoices, target: OutputTarget, enabled: bool) {
+    match target {
+        OutputTarget::Master => choices.master = Some(enabled),
+        OutputTarget::Gamepad => choices.gamepad = Some(enabled),
+        OutputTarget::GyroMouse => choices.gyro_mouse = Some(enabled),
+        OutputTarget::Both => {
+            choices.gamepad = Some(enabled);
+            choices.gyro_mouse = Some(enabled);
+        }
     }
 }
 
@@ -405,6 +464,10 @@ impl Desktop {
         self.config.join("autostart").join(DESKTOP_ID)
     }
 
+    fn outputs_file(&self) -> PathBuf {
+        OutputChoices::path(&self.config)
+    }
+
     fn profile_paths(&self) -> Vec<PathBuf> {
         let root = self.config.join(APP_DIRECTORY);
         paths::profile_paths(
@@ -559,8 +622,9 @@ fn reap(mut child: Child) {
 
 fn read_status(socket: &mut UnixStream, id: u32) -> io::Result<(Stamp, Option<Status>)> {
     let (stamp, body) = stream::read_status(socket, id)?;
-    let status = Status::parse(&body)
+    let mut status = Status::parse(&body)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid desktop status"))?;
+    status.bridge = stamp.instance;
     Ok((stamp, Some(status)))
 }
 
@@ -617,6 +681,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(|error| format!("Start failed: {error}")),
         ..TrayState::default()
     };
+    let mut choices = OutputChoices::load(&desktop.outputs_file()).unwrap_or_else(|error| {
+        state.error = Some(format!("Could not read output choices: {error}"));
+        OutputChoices::default()
+    });
+    let mut restored = None;
     let mut published = TrayState::default();
     let mut last_profiles = None;
     let mut calibration: Option<Child> = None;
@@ -652,6 +721,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         state.status = status.latest();
         state.inventory = inventory.latest();
+        if let Some(status) = &state.status
+            && restored != Some(status.bridge)
+            && calibration.is_none()
+            && let Some(commands) = restore_commands(choices, status)
+        {
+            restored = Some(status.bridge);
+            for (target, enabled) in commands {
+                if let Err(error) = desktop.run(&Action::SetEmulation(target, enabled)) {
+                    state.error = Some(format!("Could not restore output choices: {error}"));
+                    break;
+                }
+            }
+        }
         if last_profiles.is_none_or(|last: Instant| last.elapsed() >= PROFILE_REFRESH) {
             state.profiles = desktop.profile_paths();
             last_profiles = Some(Instant::now());
@@ -712,7 +794,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Ok(action) => match desktop.run(&action) {
                 Ok(()) if matches!(action, Action::Quit) => break,
-                Ok(()) => state.error = None,
+                Ok(()) => {
+                    state.error = None;
+                    if let Action::SetEmulation(target, enabled) = action {
+                        remember(&mut choices, target, enabled);
+                        if let Err(error) = choices.save(&desktop.outputs_file()) {
+                            state.error = Some(format!("Could not save output choices: {error}"));
+                        }
+                    }
+                }
                 Err(error) => state.error = Some(format!("Action failed: {error}")),
             },
             Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -745,6 +835,61 @@ mod tests {
         );
         assert_eq!(entry.lines().count(), DESKTOP_ENTRY.lines().count());
         assert!(entry.contains("Name=JoyShockRust\n"));
+    }
+
+    #[test]
+    fn remembered_output_choices_are_restored_in_an_order_the_bridge_accepts() {
+        let status = |master, gamepad, gyro| {
+            Status::parse(&format!(
+                "version=1\ncontroller=waiting\nemulation_master_enabled={master}\nvirtual_gamepad_selected={gamepad}\ngyro_mouse_selected={gyro}"
+            ))
+            .unwrap()
+        };
+        let mut choices = OutputChoices::default();
+        assert_eq!(
+            restore_commands(choices, &status(true, true, false)),
+            Some(vec![])
+        );
+
+        remember(&mut choices, OutputTarget::GyroMouse, true);
+        remember(&mut choices, OutputTarget::Gamepad, false);
+        remember(&mut choices, OutputTarget::Master, false);
+        assert_eq!(
+            restore_commands(choices, &status(true, true, false)),
+            Some(vec![
+                (OutputTarget::Gamepad, false),
+                (OutputTarget::GyroMouse, true),
+                (OutputTarget::Master, false),
+            ])
+        );
+        assert_eq!(
+            restore_commands(choices, &status(false, false, true)),
+            Some(vec![])
+        );
+
+        choices.master = Some(true);
+        assert_eq!(
+            restore_commands(choices, &status(false, true, true)),
+            Some(vec![
+                (OutputTarget::Master, true),
+                (OutputTarget::Gamepad, false),
+            ])
+        );
+        choices.master = None;
+        assert_eq!(
+            restore_commands(choices, &status(false, true, true)),
+            Some(vec![])
+        );
+
+        let mut paused = status(true, true, false);
+        paused.outputs_paused = true;
+        assert_eq!(restore_commands(choices, &paused), None);
+
+        remember(&mut choices, OutputTarget::Both, true);
+        assert_eq!(
+            (choices.gamepad, choices.gyro_mouse),
+            (Some(true), Some(true))
+        );
     }
 
     #[test]
