@@ -669,10 +669,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     instance.listen(instance::forward(sender.clone(), |request| match request {
         instance::Request::OpenEditor => Action::OpenEditor,
     }))?;
+    // Keep running without a StatusNotifierItem host, such as GNOME without
+    // an AppIndicator extension or a login before the panel is ready. The
+    // tray still starts the bridge and serves launcher requests, and the
+    // icon appears once a watcher registers.
     let tray = Tray {
         actions: sender,
         state: TrayState::default(),
     }
+    .assume_sni_available(true)
     .spawn()?;
     let mut state = TrayState {
         error: desktop
