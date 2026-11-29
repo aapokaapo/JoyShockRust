@@ -776,6 +776,7 @@ dependencies = [
  "joyshockrust-core",
  "joyshockrust-input",
  "joyshockrust-ipc",
+ "joyshockrust-mapping",
  "joyshockrust-motion",
  "libadwaita",
  "libc",
