@@ -914,6 +914,25 @@ gyro aim is the default. Fusion uses an estimate of gravity to project
 the bias-corrected gyro rates before pointer scaling. Live changes reset
 the reference frame and timing without reopening the virtual mouse.
 
+Aim modes follow JoyShockMapper's `GYRO_SPACE` options and Steam Input's
+turn axis choices: local yaw (`gyro`), local roll, local yaw and roll
+combined, player turn and lean, and world turn and lean. Local combined
+uses the length of the yaw and roll rates with the sign of the larger one.
+Player space takes only the direction from gravity and limits rotation
+far from the turn or lean axis with a relax factor of 2, about ±60°, so
+gravity error never bends the aim. World turn keeps the earlier fusion
+projection, and `sensor-fusion` remains accepted for it. World lean
+projects onto the horizontal axis in the controller's yaw-roll plane.
+Pitch uses the device X axis in local and player space and the horizontal
+X projection in world space. Gravity modes fall back to the matching
+local axis until gravity is known. The editor shows a description and an
+animated 3D sketch of each space, which stays still when GTK animations
+are disabled. The axis signs assume PlayStation device axes, with Y up
+and Z toward the player when the controller is flat, and still need a
+physical check for roll and lean.
+[GyroWiki player space article, reviewed 2026-11-29](http://gyrowiki.jibbsmart.com/blog:player-space-gyro-and-alternatives-explained),
+[JoyShockMapper 3.2.1 changelog](https://github.com/Electronicks/JoyShockMapper/blob/master/CHANGELOG.md)
+
 The Gyro tab edits the profile’s single activation binding. Its button,
 touch, chord and trigger choices use the bridge’s existing profile schema.
 The touchpad’s cell editor edits the same binding for single touch inputs.

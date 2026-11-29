@@ -200,7 +200,7 @@ fn gyro_aim_mode_defaults_to_gyro_and_accepts_fusion() {
         AimMode::Gyro
     );
     let fused = parse("version = 1\n[gyro]\naim_mode = 'sensor-fusion'").unwrap();
-    assert_eq!(fused.gyro.unwrap().aim_mode, AimMode::SensorFusion);
+    assert_eq!(fused.gyro.unwrap().aim_mode, AimMode::WorldTurn);
     assert!(parse("version = 1\n[gyro]\naim_mode = 'unknown'").is_err());
 }
 

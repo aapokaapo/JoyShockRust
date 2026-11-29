@@ -13,6 +13,7 @@ mod controller;
 mod controller_input;
 mod flick_preview;
 mod gyro_activation;
+mod gyro_space;
 mod imu_monitor;
 mod key_capture;
 mod live_preview;

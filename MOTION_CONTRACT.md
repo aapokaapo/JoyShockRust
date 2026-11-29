@@ -26,7 +26,10 @@ with the predicted hemisphere. The first usable accelerometer sample
 initializes the estimate. Before that, fusion aim uses the device axes.
 Fusion projects yaw onto the estimated up axis and pitch onto the
 controller's right axis in the horizontal plane. Accelerometer changes
-alone produce no pointer delta.
+alone produce no pointer delta. This is world turn space. `process_aim`
+also offers local roll, local yaw and roll combined, player turn and lean,
+and world lean. Player space keeps the controller's own rates and uses
+gravity only for the direction and to limit off-axis rotation.
 
 `PointerMotion` uses input's `ImuStream` for timestamp classification and
 factory conversion. It applies the selected aim mode, threshold,
