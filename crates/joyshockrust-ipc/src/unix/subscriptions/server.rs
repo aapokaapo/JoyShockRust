@@ -282,10 +282,10 @@ pub fn serve<T: Snapshot>(
         if !ready[0].is_empty() {
             return Ok(());
         }
-        if ready[1..3]
-            .iter()
-            .any(|flags| flags.intersects(READY_ERRORS))
-        {
+        // A source can report a recoverable error, such as ENOBUFS when a udev
+        // monitor overflows. Refresh reads it, which clears the error.
+        let source_lost = PollFlags::POLLHUP | PollFlags::POLLNVAL;
+        if ready[1].intersects(source_lost) || ready[2].intersects(READY_ERRORS) {
             return Err(io::Error::other("subscription source or listener lost"));
         }
         let now = Instant::now();
@@ -303,7 +303,7 @@ pub fn serve<T: Snapshot>(
             }
             demand_changed(demand);
         }
-        if ready[1].contains(PollFlags::POLLIN)
+        if ready[1].intersects(PollFlags::POLLIN | PollFlags::POLLERR)
             && let Some(updated) = refresh()?
             && (!T::ON_DEMAND || demand)
             && snapshot.as_ref() != Some(&updated)

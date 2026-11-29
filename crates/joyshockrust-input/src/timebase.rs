@@ -5,6 +5,11 @@ use crate::{CalibratedImu, FactoryCalibration, RawImuSample};
 const HALF_COUNTER_RANGE: u32 = 1 << 31;
 const TICKS_PER_MICROSECOND: u64 = 3;
 const NANOS_PER_MICROSECOND: u64 = 1_000;
+/// Consecutive backward reports that mean the device clock restarted or the
+/// host stalled long enough to make ordering ambiguous. Isolated stale
+/// reports stay below this, while a restarted clock would otherwise be
+/// rejected until it caught up with the old count, up to about 12 minutes.
+const OUT_OF_ORDER_RESYNC: u32 = 8;
 
 /// Classification of a timestamp from a successfully parsed report.
 /// Convert a duration to whole device ticks, rounding down.
@@ -49,14 +54,16 @@ impl core::error::Error for InvalidForwardLimit {}
 /// Extends the 32-bit sensor clock within one connection and continuous segment.
 ///
 /// The observed clock alone cannot distinguish stale reports from some device
-/// resets. Call [`Self::reset`] at a known reset, reconnect or prolonged host
-/// stall that could make counter ordering ambiguous.
+/// resets. A run of consecutive backward reports starts a new segment, as a
+/// [`TimestampUpdate::Gap`]. Call [`Self::reset`] at a known reset or reconnect
+/// to start the new segment immediately.
 #[derive(Debug)]
 pub struct Timebase {
     max_forward_ticks: u32,
     previous_ticks: Option<u32>,
     elapsed: Duration,
     remainder: u64,
+    out_of_order: u32,
 }
 
 impl Timebase {
@@ -71,6 +78,7 @@ impl Timebase {
             previous_ticks: None,
             elapsed: Duration::ZERO,
             remainder: 0,
+            out_of_order: 0,
         })
     }
 
@@ -79,6 +87,7 @@ impl Timebase {
         self.previous_ticks = None;
         self.elapsed = Duration::ZERO;
         self.remainder = 0;
+        self.out_of_order = 0;
     }
 
     /// Consume a device timestamp after the caller validates the report.
@@ -89,13 +98,20 @@ impl Timebase {
         };
 
         let delta_ticks = ticks.wrapping_sub(previous_ticks);
+        if delta_ticks >= HALF_COUNTER_RANGE {
+            self.out_of_order += 1;
+            if self.out_of_order < OUT_OF_ORDER_RESYNC {
+                return TimestampUpdate::OutOfOrder { previous_ticks };
+            }
+            self.reset();
+            self.previous_ticks = Some(ticks);
+            return TimestampUpdate::Gap { delta_ticks };
+        }
+        self.out_of_order = 0;
         if delta_ticks == 0 {
             return TimestampUpdate::Repeated {
                 elapsed: self.elapsed,
             };
-        }
-        if delta_ticks >= HALF_COUNTER_RANGE {
-            return TimestampUpdate::OutOfOrder { previous_ticks };
         }
         if delta_ticks > self.max_forward_ticks {
             self.reset();

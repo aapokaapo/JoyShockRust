@@ -177,7 +177,7 @@ pub fn run(
             loop {
                 let (ready, request, _) =
                     reload::wait(monitor.as_fd(), reload, status, None, None)?;
-                if ready.intersects(PollFlags::POLLERR | PollFlags::POLLHUP | PollFlags::POLLNVAL) {
+                if ready.intersects(PollFlags::POLLHUP | PollFlags::POLLNVAL) {
                     return Err(io::Error::other("udev monitor lost"));
                 }
                 let requested = request.is_some();
@@ -189,7 +189,10 @@ pub fn run(
                     filter = next;
                     waiting = false;
                 }
-                if ready.contains(PollFlags::POLLIN) {
+                // Events queued during a long session can overflow the
+                // netlink buffer. The kernel then reports ENOBUFS as POLLERR,
+                // and the next read clears it. Rescan instead of exiting.
+                if ready.intersects(PollFlags::POLLIN | PollFlags::POLLERR) {
                     for _ in monitor.iter().take(64) {}
                     break;
                 }
