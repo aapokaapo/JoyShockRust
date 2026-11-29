@@ -1,11 +1,24 @@
+//! Every file and directory name JoyShockRust uses under the user's config
+//! and runtime directories, and the functions that build those paths.
+
 use std::{
-    env, fs,
+    env, fs, io,
     path::{Path, PathBuf},
 };
 
 pub const APP_DIRECTORY: &str = "joyshockrust";
+/// The startup profile, `<config>/joyshockrust/profile.toml`.
 pub const PROFILE_FILE: &str = "profile.toml";
 pub const PROFILES_DIRECTORY: &str = "profiles";
+/// Appended to the startup profile's name for the remembered selection,
+/// `profile.toml.active`.
+pub const ACTIVE_SELECTION_SUFFIX: &str = ".active";
+/// Controller selection preferences, next to the startup profile.
+pub const CONTROLLER_FILE: &str = "controller.toml";
+/// Per-controller gyro bias files, `gyro-calibration/<id>.toml`.
+pub const GYRO_CALIBRATION_DIRECTORY: &str = "gyro-calibration";
+/// The tray's remembered virtual output choices.
+pub const OUTPUTS_FILE: &str = "outputs";
 pub const DESKTOP_APP_ID: &str = "io.github.aapokaapo.JoyShockRust";
 
 pub fn absolute_env(name: &str) -> Option<PathBuf> {
@@ -26,12 +39,45 @@ pub fn config_home_from_env() -> Option<PathBuf> {
     config_home(absolute_env("XDG_CONFIG_HOME"), absolute_env("HOME"))
 }
 
+/// `<config>/joyshockrust`, given the user's config home.
+pub fn app_config_directory(config_home: &Path) -> PathBuf {
+    config_home.join(APP_DIRECTORY)
+}
+
+/// `<config>/joyshockrust/profile.toml`.
+pub fn startup_profile(config_home: &Path) -> PathBuf {
+    app_config_directory(config_home).join(PROFILE_FILE)
+}
+
+/// `<config>/joyshockrust/profiles`.
+pub fn profiles_directory(config_home: &Path) -> PathBuf {
+    app_config_directory(config_home).join(PROFILES_DIRECTORY)
+}
+
+/// The startup profile under the config home taken from the environment.
+pub fn startup_profile_from_env() -> io::Result<PathBuf> {
+    config_home_from_env()
+        .map(|home| startup_profile(&home))
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "no absolute XDG_CONFIG_HOME or HOME",
+            )
+        })
+}
+
 /// Some clients have historically accepted a relative runtime directory.
 pub fn runtime_socket(name: &str, absolute_required: bool) -> Option<PathBuf> {
     let path = env::var_os("XDG_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)?;
     (!absolute_required || path.is_absolute()).then(|| path.join(APP_DIRECTORY).join(name))
+}
+
+/// [`runtime_socket`] with the error every client reports when it is missing.
+pub fn runtime_socket_or_error(name: &str, absolute_required: bool) -> io::Result<PathBuf> {
+    runtime_socket(name, absolute_required)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))
 }
 
 pub fn profile_paths(directory: &Path, startup: Option<&Path>) -> Vec<PathBuf> {

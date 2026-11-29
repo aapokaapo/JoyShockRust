@@ -28,9 +28,7 @@ mod ui;
 use joyshockrust_config::{
     linux_keys::LinuxKeys,
     new_profile_text,
-    paths::{
-        APP_DIRECTORY, DESKTOP_APP_ID, PROFILE_FILE, PROFILES_DIRECTORY, config_home_from_env,
-    },
+    paths::{self, DESKTOP_APP_ID, PROFILE_FILE, config_home_from_env},
     profile,
     profile_file::{self, WriteMode},
 };
@@ -246,9 +244,8 @@ impl SaveRequest {
         let activation = apply.then(|| {
             use joyshockrust_ipc::{RELOAD_SOCKET, unix::ControlClient};
 
-            joyshockrust_config::paths::runtime_socket(RELOAD_SOCKET, false)
-                .map(ControlClient::new)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))?
+            paths::runtime_socket_or_error(RELOAD_SOCKET, false)
+                .map(ControlClient::new)?
                 .load_profile_contents(&self.path, self.text.as_bytes())
         });
         Ok(SavedProfile {
@@ -313,10 +310,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().is_some() {
         return Err("usage: joyshockrust-editor [PROFILE]".into());
     }
-    let directory = config_home_from_env()
-        .ok_or("expected an absolute XDG_CONFIG_HOME or HOME")?
-        .join(APP_DIRECTORY)
-        .join(PROFILES_DIRECTORY);
+    let directory = paths::profiles_directory(
+        &config_home_from_env().ok_or("expected an absolute XDG_CONFIG_HOME or HOME")?,
+    );
     let editor = std::rc::Rc::new(std::cell::RefCell::new(Editor::open(directory, path)?));
     adw::glib::set_program_name(Some(DESKTOP_APP_ID));
     gtk::gdk::set_allowed_backends("wayland");

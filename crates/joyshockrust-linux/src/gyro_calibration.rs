@@ -36,7 +36,7 @@ struct StoredBias {
 
 fn bias_path(id: ControllerId) -> io::Result<PathBuf> {
     Ok(profile::default_path()?
-        .with_file_name("gyro-calibration")
+        .with_file_name(joyshockrust_config::paths::GYRO_CALIBRATION_DIRECTORY)
         .join(format!("{id}.toml")))
 }
 

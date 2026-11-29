@@ -1,7 +1,7 @@
 use joyshockrust_config::{
     controller::{ModelSelection, Selection},
     outputs::OutputChoices,
-    paths::{self, APP_DIRECTORY, PROFILE_FILE, PROFILES_DIRECTORY},
+    paths,
 };
 use joyshockrust_ipc::{
     RELOAD_SOCKET, STATUS_SOCKET,
@@ -474,17 +474,14 @@ impl Desktop {
     }
 
     fn profile_paths(&self) -> Vec<PathBuf> {
-        let root = self.config.join(APP_DIRECTORY);
         paths::profile_paths(
-            &root.join(PROFILES_DIRECTORY),
-            Some(&root.join(PROFILE_FILE)),
+            &paths::profiles_directory(&self.config),
+            Some(&paths::startup_profile(&self.config)),
         )
     }
 
     fn control(&self) -> io::Result<ControlClient> {
-        paths::runtime_socket(RELOAD_SOCKET, true)
-            .map(ControlClient::new)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))
+        paths::runtime_socket_or_error(RELOAD_SOCKET, true).map(ControlClient::new)
     }
 
     fn set_outputs_paused(&self, paused: bool) -> io::Result<()> {
