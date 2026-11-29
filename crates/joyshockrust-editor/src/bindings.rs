@@ -356,29 +356,6 @@ pub fn set_action(
     Ok(())
 }
 
-pub fn rename_trigger(
-    doc: &mut DocumentMut,
-    previous: &str,
-    next: &str,
-) -> Result<(), &'static str> {
-    let Some(bindings) = keyboard_bindings(doc)? else {
-        return Ok(());
-    };
-    if let Some(index) = binding_index(bindings, BindingInput::Trigger(previous))? {
-        if binding_index(bindings, BindingInput::Trigger(next))?.is_some() {
-            return Err("Edit duplicate trigger stages in Advanced TOML.");
-        }
-        let bindings = doc["keyboard"]["bindings"]
-            .as_array_of_tables_mut()
-            .unwrap();
-        let old = bindings.get_mut(index).unwrap()["trigger"]
-            .as_value_mut()
-            .unwrap();
-        replace_value(old, Value::from(next));
-    }
-    Ok(())
-}
-
 pub fn set_output_kind(doc: &mut DocumentMut, kind: Option<&str>) -> Result<(), &'static str> {
     if kind.is_none() && !doc.contains_key("bridge") {
         return Ok(());

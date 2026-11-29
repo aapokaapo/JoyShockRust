@@ -13,14 +13,9 @@ use crate::{
 };
 
 const ADVANCED: &str = "Edit this trigger configuration in Advanced TOML.";
-const STAGES: [(&str, &str, &str, &str); 2] = [
-    (
-        "Partial pull",
-        "partial",
-        "partial_button",
-        "0.45:0.35:0.95:0.85",
-    ),
-    ("Full pull", "full", "full_button", "0.95:0.85"),
+const STAGES: [(&str, &str, &str); 2] = [
+    ("Partial pull", "partial", "partial_button"),
+    ("Full pull", "full", "full_button"),
 ];
 
 pub(crate) fn send_preview_message(message: &[u8]) -> io::Result<()> {
@@ -81,30 +76,6 @@ fn thresholds(settings: Option<&dyn TableLike>) -> Result<[u8; 4], &'static str>
     Ok(result)
 }
 
-fn legacy_overlap(doc: &DocumentMut, side: &str) -> bool {
-    doc.get("keyboard")
-        .and_then(|item| item.get("keep_partial"))
-        .and_then(|item| item.get(side))
-        .and_then(Item::as_bool)
-        .unwrap_or(false)
-}
-
-fn migrate_stages(doc: &mut DocumentMut, side: &str) -> Result<(), &'static str> {
-    for (_, stage, _, old_spec) in STAGES {
-        bindings::rename_trigger(
-            doc,
-            &format!("{side}:{old_spec}"),
-            &format!("{side}:{stage}"),
-        )?;
-    }
-    let overlap = legacy_overlap(doc, side);
-    let settings = settings_mut(doc, side)?;
-    if !settings.contains_key("keep_partial") && overlap {
-        settings.insert("keep_partial", value(true));
-    }
-    Ok(())
-}
-
 pub fn append(
     inspector: &gtk::Box,
     ctx: &Context,
@@ -132,7 +103,7 @@ pub fn append(
     let overlap = values
         .and_then(|table| table.get("keep_partial"))
         .and_then(Item::as_bool)
-        .unwrap_or_else(|| legacy_overlap(doc, side));
+        .unwrap_or(false);
     let range = travel_range(values);
     let travel = trigger_travel::add(&ctx.live, &group, side, initial, overlap, range);
     add_travel_limit(&group, ctx, side, mode, range.0, travel.clone());
@@ -168,7 +139,6 @@ pub fn append(
         let proposed = [a, b, c, d].map(|row| row.value() as u8);
         let result = edit.try_edit(|doc| {
             validate_trigger_thresholds(proposed)?;
-            migrate_stages(doc, side)?;
             let thresholds: Array = proposed.into_iter().map(i64::from).collect();
             settings_mut(doc, side)?.insert("thresholds", value(thresholds));
             Ok(())
@@ -193,7 +163,6 @@ pub fn append(
     let overlap_chart = travel.clone();
     keep.connect_active_notify(move |row| {
         if edit.edit(|doc| {
-            migrate_stages(doc, side)?;
             settings_mut(doc, side)?.insert("keep_partial", value(row.is_active()));
             Ok(())
         }) {
@@ -222,7 +191,7 @@ pub fn append(
     inspector.append(&full_group);
     inspector.append(&partial_group);
     for index in [1, 0] {
-        let (_, stage, field, legacy) = STAGES[index];
+        let (_, stage, field) = STAGES[index];
         let stage_group = if index == 0 {
             &partial_group
         } else {
@@ -305,13 +274,7 @@ pub fn append(
             ));
         } else {
             let spec = format!("{side}:{stage}");
-            let action = bindings::binding(doc, BindingInput::Trigger(&spec)).and_then(|binding| {
-                if binding.is_some() {
-                    Ok(binding)
-                } else {
-                    bindings::binding(doc, BindingInput::Trigger(&format!("{side}:{legacy}")))
-                }
-            });
+            let action = bindings::binding(doc, BindingInput::Trigger(&spec));
             let assigned = action.as_ref().is_ok_and(|binding| binding.is_some());
             update_stage(index, assigned);
             if assigned {
@@ -346,7 +309,6 @@ pub fn append(
             let refresh = refresh.clone();
             let changed = move |action: Option<&str>| {
                 if edit.edit(|doc| {
-                    migrate_stages(doc, side)?;
                     bindings::set_action(doc, BindingInput::Trigger(&spec), Gesture::Hold, action)?;
                     if index == 1 && action.is_none() {
                         bindings::set_action(
@@ -622,42 +584,6 @@ mod tests {
             let (len, sender) = listener.recv_from(&mut buffer).unwrap();
             assert!(sender.is_unnamed());
             assert_eq!(&buffer[..len], expected);
-        }
-    }
-
-    #[test]
-    fn editing_default_legacy_stages_keeps_actions_and_overlap() {
-        let mut doc = r#"
-version = 1
-[keyboard.keep_partial]
-l2 = true
-[[keyboard.bindings]]
-trigger = "l2:0.450:0.350:0.950:0.850"
-hold = "KEY_Q"
-[[keyboard.bindings]]
-trigger = "l2:0.95:0.85"
-hold = "KEY_E"
-[[keyboard.bindings]]
-trigger = "r2:0.60:0.50"
-hold = "KEY_W"
-"#
-        .parse()
-        .unwrap();
-        migrate_stages(&mut doc, "l2").unwrap();
-        migrate_stages(&mut doc, "l2").unwrap();
-        assert_eq!(doc["triggers"]["l2"]["keep_partial"].as_bool(), Some(true));
-        for (input, key) in [
-            ("l2:partial", "KEY_Q"),
-            ("l2:full", "KEY_E"),
-            ("r2:0.60:0.50", "KEY_W"),
-        ] {
-            assert_eq!(
-                bindings::binding(&doc, BindingInput::Trigger(input))
-                    .unwrap()
-                    .unwrap()["hold"]
-                    .as_str(),
-                Some(key)
-            );
         }
     }
 }
