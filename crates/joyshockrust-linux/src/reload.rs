@@ -529,7 +529,9 @@ pub fn request(path: Option<&Path>) -> io::Result<()> {
 }
 
 pub fn load_profile(source: &Path, reload_socket: Option<&Path>) -> io::Result<()> {
-    control_client(reload_socket)?.load_profile(source)
+    let loaded = joyshockrust_config::profile_file::load(source)?;
+    loaded.report(source);
+    control_client(reload_socket)?.load_profile_contents(source, loaded.text.as_bytes())
 }
 
 pub fn unload_profile(reload_socket: Option<&Path>) -> io::Result<()> {
@@ -852,7 +854,7 @@ mod tests {
         ));
         assert!(
             profile_work::prepare(
-                inline(b"version = 1\n[bridge]\nrumble = true\nmodel = 'dualsense-edge'\n"),
+                inline(b"version = 1\n[bridge]\nrumble = true\n"),
                 Some(&startup),
                 bridge,
             )
@@ -975,7 +977,7 @@ mod tests {
         assert_eq!(reload.path.as_deref(), Some(Path::new("/dev/null")));
 
         client
-            .send(b"version = 1\n[bridge]\ntransport = 'usb'\nmodel = 'dualsense-edge'\ncontroller_id = '02:00:00:00:00:01'\nrumble = true\n")
+            .send(b"version = 1\n[bridge]\nrumble = true\n")
             .unwrap();
         let request = wait_for_request(&input, &reload);
         assert!(matches!(request.resolve(current), Some(Update::Profile(_))));

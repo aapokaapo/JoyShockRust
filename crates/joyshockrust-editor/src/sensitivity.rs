@@ -928,7 +928,7 @@ pub fn sticks_page(ctx: &Context) -> gtk::Widget {
     {
         page.add(&flick_group(ctx, gyro));
     }
-    let fallback = number(doc.as_table(), "stick_curve", DEFAULT_STICK_EXPONENT.into());
+    let fallback = f64::from(DEFAULT_STICK_EXPONENT);
     let live_travel = Rc::new(Cell::new(None::<[f64; 2]>));
     let mut plots = Vec::new();
     for (index, ((key, title), side)) in STICK_FIELDS
@@ -1078,16 +1078,12 @@ mod tests {
     }
 
     #[test]
-    fn changing_numbers_preserves_comments_and_shared_fallback() {
-        let mut doc = "version = 1\nstick_curve = 1.5\n[gyro]\nsensitivity_x = 4 # horizontal\n"
+    fn changing_numbers_preserves_comments() {
+        let mut doc = "version = 1\n[gyro]\nsensitivity_x = 4 # horizontal\n"
             .parse::<DocumentMut>()
             .unwrap();
         set_number(doc.as_table_mut(), "stick_curve_left", 0.8);
         set_number(doc["gyro"].as_table_mut().unwrap(), "sensitivity_x", 4.5);
-        assert_eq!(
-            number(doc.as_table(), "stick_curve", DEFAULT_STICK_EXPONENT.into()),
-            1.5
-        );
         assert!(doc.to_string().contains("sensitivity_x = 4.5 # horizontal"));
         assert!(!doc.to_string().contains("stick_curve_right"));
     }

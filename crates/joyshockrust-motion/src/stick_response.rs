@@ -34,17 +34,17 @@ impl StickCurve {
     }
 
     pub fn from_profile(
-        shared: Option<f32>,
         left: Option<f32>,
         right: Option<f32>,
     ) -> Result<Option<Self>, &'static str> {
-        [shared, left, right]
+        [left, right]
             .into_iter()
             .flatten()
             .try_for_each(Self::validate)?;
-        let fallback = shared.unwrap_or(DEFAULT_STICK_EXPONENT);
-        Ok((shared.is_some() || left.is_some() || right.is_some())
-            .then_some(Self([left.unwrap_or(fallback), right.unwrap_or(fallback)])))
+        Ok((left.is_some() || right.is_some()).then_some(Self([
+            left.unwrap_or(DEFAULT_STICK_EXPONENT),
+            right.unwrap_or(DEFAULT_STICK_EXPONENT),
+        ])))
     }
 
     #[inline]

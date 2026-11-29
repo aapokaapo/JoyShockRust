@@ -14,7 +14,7 @@ use joyshockrust_input::{
 };
 
 pub fn status_address() -> Option<gio::UnixSocketAddress> {
-    joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::STATUS_SOCKET, true)
+    joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::STATUS_SOCKET)
         .map(|path| gio::UnixSocketAddress::new(&path))
 }
 

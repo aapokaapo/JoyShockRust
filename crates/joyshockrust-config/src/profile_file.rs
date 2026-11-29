@@ -4,10 +4,11 @@ use std::{
     error::Error,
     fs::{self, File},
     io::{self, Write},
+    os::unix::fs::FileTypeExt,
     path::Path,
 };
 
-use crate::{linux_keys::LinuxKeys, profile};
+use crate::{linux_keys::LinuxKeys, migrate, profile};
 
 pub enum WriteMode<'a> {
     New,
@@ -18,6 +19,78 @@ pub fn save(destination: &Path, content: &str, mode: WriteMode<'_>) -> Result<()
     profile::parse(content, &LinuxKeys)?;
     write(destination, content.as_bytes(), Some(mode))?;
     Ok(())
+}
+
+/// A profile read from disk in the current spelling.
+pub struct Loaded {
+    pub text: String,
+    /// The rewrites [`migrate::migrate`] made, empty for a current profile.
+    pub changes: Vec<String>,
+    /// Why a rewritten profile could not be saved back, if it could not.
+    pub save_error: Option<String>,
+}
+
+/// Read a profile, convert older spellings to the current ones and save the
+/// result back, so the file is migrated once. A profile that still fails
+/// to parse after migration, or is not valid TOML, is returned unsaved for
+/// the caller to report.
+pub fn load(path: &Path) -> io::Result<Loaded> {
+    // Opening a FIFO for reading would block until a writer appears.
+    if fs::metadata(path)
+        .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))?
+        .file_type()
+        .is_fifo()
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a profile file, not a FIFO",
+        ));
+    }
+    let source = fs::read_to_string(path)?;
+    let Ok(Some(migrated)) = migrate::migrate(&source) else {
+        return Ok(Loaded {
+            text: source,
+            changes: Vec::new(),
+            save_error: None,
+        });
+    };
+    let save_error = match profile::parse(&migrated.text, &LinuxKeys) {
+        Ok(_) => write(
+            path,
+            migrated.text.as_bytes(),
+            Some(WriteMode::Current(&source)),
+        )
+        .err()
+        .map(|error| error.to_string()),
+        Err(error) => Some(error.to_string()),
+    };
+    Ok(Loaded {
+        text: migrated.text,
+        changes: migrated.changes,
+        save_error,
+    })
+}
+
+impl Loaded {
+    /// Log what was rewritten, on standard error.
+    pub fn report(&self, path: &Path) {
+        if self.changes.is_empty() {
+            return;
+        }
+        let verb = if self.save_error.is_none() {
+            "Updated"
+        } else {
+            "Read"
+        };
+        eprintln!(
+            "{verb} {} in the current profile format: {}",
+            path.display(),
+            self.changes.join("; ")
+        );
+        if let Some(error) = &self.save_error {
+            eprintln!("Could not save the updated profile: {error}");
+        }
+    }
 }
 
 pub fn replace_file(destination: &Path, content: &[u8]) -> io::Result<()> {

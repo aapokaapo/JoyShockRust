@@ -14,9 +14,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// Load a profile file, migrating older spellings on disk first.
 pub fn load(path: &Path) -> Result<RuntimeOptions, Box<dyn Error>> {
-    let source = fs::read_to_string(path)?;
-    parse(&source)
+    let loaded = joyshockrust_config::profile_file::load(path)?;
+    loaded.report(path);
+    parse(&loaded.text)
 }
 
 /// Remembered selection meaning "run with built-in defaults".
@@ -86,8 +88,16 @@ pub fn default_path() -> io::Result<PathBuf> {
 }
 
 pub fn install(source: &Path, destination: &Path) -> Result<(), Box<dyn Error>> {
-    let content =
+    let mut content =
         fs::read_to_string(source).map_err(|err| format!("{}: {err}", source.display()))?;
+    if let Ok(Some(migrated)) = joyshockrust_config::migrate::migrate(&content) {
+        eprintln!(
+            "Installing {} in the current profile format: {}",
+            source.display(),
+            migrated.changes.join("; ")
+        );
+        content = migrated.text;
+    }
     parse(&content).map_err(|err| format!("{}: {err}", source.display()))?;
     if destination.file_name().is_none() {
         return Err("expected a destination file".into());

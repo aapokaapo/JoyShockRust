@@ -575,7 +575,7 @@ pub(crate) fn socket_path(path: Option<&Path>, socket_name: &str) -> io::Result<
     if let Some(path) = path {
         return Ok(path.to_path_buf());
     }
-    joyshockrust_config::paths::runtime_socket_or_error(socket_name, false)
+    joyshockrust_config::paths::runtime_socket_or_error(socket_name)
 }
 
 pub(crate) fn connect(path: Option<&Path>, socket_name: &str) -> io::Result<UnixStream> {

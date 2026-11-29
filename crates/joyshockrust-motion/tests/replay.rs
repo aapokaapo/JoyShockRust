@@ -263,12 +263,12 @@ fn assert_within(actual: [f32; 2], expected: [f32; 2], tolerance: f32) {
 const FLAT: [f32; 3] = [0.0, 1.0, 0.0];
 
 #[test]
-fn aim_mode_names_round_trip_and_accept_legacy_fusion() {
+fn aim_mode_names_round_trip_and_reject_old_names() {
     for mode in AimMode::ALL {
         assert_eq!(mode.as_str().parse(), Ok(mode));
     }
-    assert_eq!("sensor-fusion".parse(), Ok(AimMode::WorldTurn));
-    assert_eq!("local-yaw".parse(), Ok(AimMode::Gyro));
+    assert!("sensor-fusion".parse::<AimMode>().is_err());
+    assert!("local-yaw".parse::<AimMode>().is_err());
     assert!("player".parse::<AimMode>().is_err());
 }
 

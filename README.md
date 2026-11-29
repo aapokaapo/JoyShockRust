@@ -106,8 +106,7 @@ cargo run --locked -p joyshockrust-linux -- --profile profiles/dualsense-edge.ex
 Profiles require `version = 1`. The optional `[gyro]` table enables the gyro
 mouse. Its `aim_mode` picks the gyro space: `gyro` (local yaw, the
 default), `local-roll`, `local-combined`, `player-turn`, `player-lean`,
-`world-turn` or `world-lean`. The older `sensor-fusion` value selects
-`world-turn`. The optional `[gyro.binding]` table takes `mode` and `input`. Modes are
+`world-turn` or `world-lean`. The optional `[gyro.binding]` table takes `mode` and `input`. Modes are
 `hold`, `disable-while-held`, `toggle`, `tap-hold`, `double-tap`, `chord`
 and `trigger`. Input names a digital button, a touch region, a chord, or an
 analog trigger, depending on the mode. The [gyro-except-L2 profile](profiles/gyro-except-l2.toml)
@@ -229,9 +228,7 @@ Its optional `transport` and `model` fields default to `"auto"` and
 `"any"` so USB and Bluetooth DualSense and DualSense Edge are eligible.
 Values for `transport` are `"usb"`, `"bluetooth"` and `"auto"`.
 Values for `model` are `"dualsense"`, `"dualsense-edge"` and `"any"`.
-Move any legacy model or transport restriction you still want from the
-profile to this file. Old profile keys are accepted for compatibility
-and have no effect on discovery.
+Profiles do not select controllers.
 
 The bridge saves the last selected controller's HID ID as
 `last_controller_id` when it can read the ID. At startup it prefers that
@@ -333,11 +330,12 @@ of that travel. For virtual gamepad routing, set `full_pull_exclusive = true`
 and choose a `full_button`. An omitted target uses the matching analog
 trigger. The targets `l2` and `r2` select an analog axis; any other target
 uses the two digital stages and allows `partial_button`.
-Existing profiles still accept `full_travel_percent` for analog-only
-scaling and retain their original routing until the Full Pull output is
-changed in the editor.
+`full_travel_percent` scales only the analog trigger output and keeps the
+stage thresholds on the full physical travel. Changing the Full Pull
+output in the editor converts it to `travel_limit_percent`.
 
-For a legacy explicit trigger binding, the optional suffix sets the engagement and release thresholds on a
+A trigger binding can also give its own thresholds instead of a stage
+name. The optional suffix sets the engagement and release thresholds on a
 scale from 0 to 1. The defaults are 0.45 and 0.35. Bindings at different
 thresholds can overlap, so a deeper pull can add a second key. For a
 partial-only binding, add a second pair of thresholds, for example
@@ -905,7 +903,7 @@ all output modes. At a 60% travel limit, an analog trigger reaches
 maximum at 60% physical travel and an 80% digital Full Pull engages at
 48% physical travel. Release thresholds use the same scale. **Keep
 partial action at full pull** lets both digital actions stay active.
-Custom trigger gestures from older profiles can still be edited in **Advanced**.
+Trigger bindings with their own thresholds can be edited in **Advanced**.
 
 The **Trigger travel** chart shows the configured range and the selected
 trigger's live physical position in gray. The blue marker shows the
@@ -960,8 +958,8 @@ shows physical travel and the blue dot shows travel after applying the
 draft exponent. Each
 exponent ranges from 0.25 to 4.00 in 0.05 increments. An exponent of 1.00
 is linear. A lower exponent increases response near the center. The
-profile keys are `stick_curve_left` and `stick_curve_right` and each
-falls back to the existing `stick_curve` when omitted. Under each stick,
+profile keys are `stick_curve_left` and `stick_curve_right`, and an
+omitted key leaves that stick linear. Under each stick,
 open **Keyboard mapping** to assign direction keys and configure the
 inner and outer zones. Each zone offers **Hold**, **Toggle** and **Keep
 sprint**. Set the engage radius as a fraction of full deflection and
@@ -1118,7 +1116,27 @@ while the controller is disconnected.
 `virtual_gamepad_sysfs` shows the current virtual gamepad's Linux sysfs
 path when available and reads `none` when the device is absent.
 The status and reload sockets are under `$XDG_RUNTIME_DIR/joyshockrust/`
-and are removed when the service stops.
+and are removed when the service stops. A relative `XDG_RUNTIME_DIR` is
+ignored.
+
+### Older profile spellings
+
+The bridge, tray and editor accept only the current profile format. When
+they read a profile file that uses an older spelling, they rewrite it to
+the current one and save it back, keeping comments and layout, and log
+each change. The rewrites are:
+
+| Older spelling | Current spelling |
+| --- | --- |
+| `gyro.aim_mode = "sensor-fusion"` | `"world-turn"` |
+| `gyro.aim_mode = "local-yaw"` | `"gyro"` |
+| `stick_curve = X` | `stick_curve_left = X` and `stick_curve_right = X` (an existing per-stick value wins) |
+| `[bridge]` `transport`, `model`, `controller_id` | Removed; they were ignored. Controller selection is in `controller.toml`. |
+| `full_travel_percent` with `full_pull_exclusive = true`, or next to `travel_limit_percent` | `travel_limit_percent` |
+| A trigger binding whose thresholds equal a configured stage, such as `l2:0.95:0.85` | `l2:full`, or `l2:partial` for the four-value form |
+
+A profile that cannot be saved, for example a read-only file, is still
+loaded in the current spelling, and the log says why it was not saved.
 
 ## Uninstall
 

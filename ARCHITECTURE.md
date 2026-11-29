@@ -90,7 +90,7 @@ ordered stick history.
 | Crate | Responsibility |
 |---|---|
 | `joyshockrust-core` | Transport-neutral controller state, canonical input names, analog trigger gates and touch-grid geometry. |
-| `joyshockrust-config` | TOML profile compilation, legacy compatibility, Linux key names, atomic profile persistence and desktop paths. |
+| `joyshockrust-config` | TOML profile compilation, migration of older profile spellings, Linux key names, atomic profile persistence and desktop paths. |
 | `joyshockrust-input` | USB and Bluetooth parsing, factory conversion and device timebase. |
 | `joyshockrust-ipc` | Local status fields, typed telemetry, control, calibration session and controller inventory codecs, Unix clients and subscription transport. |
 | `joyshockrust-motion` | Deterministic calibration, gyro and fusion aim, Flick Stick composition, integer pointer motion and stick response. |
@@ -103,7 +103,9 @@ Applications use shared codecs at the control boundary. The editor and
 bridge compile TOML with the same validator. The bridge checks live
 compatibility before activating the resulting settings. The editor opens
 and saves profiles on a worker and applies the exact saved snapshot over
-IPC. HID report processing uses resolved gates, settings and bitsets.
+IPC. Every reader of a profile file migrates older spellings with
+`config::migrate` and saves the result, so the validator accepts only the
+current spelling. HID report processing uses resolved gates, settings and bitsets.
 
 ## Key invariants
 

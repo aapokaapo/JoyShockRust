@@ -7,7 +7,7 @@ use crate::{
 use joyshockrust_input::{DeviceModel, Transport, parse_report};
 
 #[test]
-fn legacy_trigger_aliases_and_profile_precision_are_preserved() {
+fn equal_trigger_thresholds_are_duplicates_and_profile_precision_is_preserved() {
     let aliases = r#"
 version = 1
 [[keyboard.bindings]]
@@ -150,13 +150,17 @@ use joyshockrust_core::{Button, Controls, Stick};
 #[test]
 fn bridge_profiles_preserve_defaults_and_configure_output() {
     assert_eq!(parse("version = 1").unwrap().bridge, None);
-    assert_eq!(parse("version = 1\n[bridge]\ntransport = 'bluetooth'\nmodel = 'dualsense-edge'\ncontroller_id = '00:11:22:33:44:55'").unwrap().bridge, None);
+    for field in [
+        "transport = 'bluetooth'",
+        "model = 'dualsense-edge'",
+        "controller_id = '00:11:22:33:44:55'",
+    ] {
+        assert!(parse(&format!("version = 1\n[bridge]\n{field}")).is_err());
+    }
     let profile = parse(
         r#"
             version = 1
             [bridge]
-            transport = "auto"
-            model = "dualsense-edge"
             gamepad = "xbox-series"
             rumble = true
         "#,
@@ -193,14 +197,15 @@ fn bridge_profiles_preserve_defaults_and_configure_output() {
 }
 
 #[test]
-fn gyro_aim_mode_defaults_to_gyro_and_accepts_fusion() {
+fn gyro_aim_mode_defaults_to_gyro_and_rejects_old_names() {
     use joyshockrust_motion::AimMode;
     assert_eq!(
         parse("version = 1\n[gyro]").unwrap().gyro.unwrap().aim_mode,
         AimMode::Gyro
     );
-    let fused = parse("version = 1\n[gyro]\naim_mode = 'sensor-fusion'").unwrap();
-    assert_eq!(fused.gyro.unwrap().aim_mode, AimMode::WorldTurn);
+    let world = parse("version = 1\n[gyro]\naim_mode = 'world-turn'").unwrap();
+    assert_eq!(world.gyro.unwrap().aim_mode, AimMode::WorldTurn);
+    assert!(parse("version = 1\n[gyro]\naim_mode = 'sensor-fusion'").is_err());
     assert!(parse("version = 1\n[gyro]\naim_mode = 'unknown'").is_err());
 }
 
@@ -260,7 +265,7 @@ fn gyro_sensitivity_defaults_independently_and_is_validated() {
 }
 
 #[test]
-fn per_stick_response_overrides_use_the_shared_curve_as_fallback() {
+fn per_stick_response_curves_default_the_other_stick_to_linear() {
     use joyshockrust_core::{Controls, Stick};
 
     let controls = Controls {
@@ -269,9 +274,8 @@ fn per_stick_response_overrides_use_the_shared_curve_as_fallback() {
         ..Controls::default()
     };
     for (settings, expected) in [
-        ("stick_curve = 2", [0.25, 0.25]),
         ("stick_curve_left = 2", [0.25, 0.5]),
-        ("stick_curve = 2\nstick_curve_right = 1", [0.25, 0.5]),
+        ("stick_curve_left = 2\nstick_curve_right = 2", [0.25, 0.25]),
         ("stick_curve_left = 1\nstick_curve_right = 2", [0.5, 0.25]),
     ] {
         let curve = parse(&format!("version = 1\n{settings}"))
@@ -372,7 +376,9 @@ fn rejects_invalid_or_unknown_configuration() {
     for (source, message) in [
         ("version = 2", "unsupported profile version"),
         ("version = 1\ntyop = true", "unknown field"),
-        ("version = 1\nstick_curve = 0", "stick curve exponent"),
+        ("version = 1\nstick_curve_left = 0", "stick curve exponent"),
+        ("version = 1\nstick_curve = 2", "unknown field"),
+        ("version = 1\n[bridge]\ntransport = 'usb'", "unknown field"),
         (
             "version = 1\nlayer_remaps = ['l1:cross=circle', 'l1:cross=square']",
             "already has a remap",

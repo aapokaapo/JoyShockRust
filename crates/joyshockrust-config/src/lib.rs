@@ -4,6 +4,8 @@
 pub mod controller;
 #[cfg(all(feature = "linux-profile", target_os = "linux"))]
 pub mod linux_keys;
+#[cfg(all(feature = "linux-profile", target_os = "linux"))]
+pub mod migrate;
 pub mod outputs;
 pub mod paths;
 #[cfg(feature = "profile")]

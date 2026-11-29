@@ -87,18 +87,13 @@ impl std::str::FromStr for AimMode {
     type Err = &'static str;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            // Earlier profiles named world turn space after its implementation.
-            "sensor-fusion" => Ok(Self::WorldTurn),
-            "local-yaw" => Ok(Self::Gyro),
-            _ => Self::ALL
-                .into_iter()
-                .find(|mode| mode.as_str() == value)
-                .ok_or(
-                    "gyro.aim_mode must be gyro, local-roll, local-combined, player-turn, \
-                     player-lean, world-turn or world-lean",
-                ),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == value)
+            .ok_or(
+                "gyro.aim_mode must be gyro, local-roll, local-combined, player-turn, \
+                 player-lean, world-turn or world-lean",
+            )
     }
 }
 

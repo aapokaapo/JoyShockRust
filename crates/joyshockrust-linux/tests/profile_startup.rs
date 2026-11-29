@@ -457,7 +457,12 @@ fn live_profiles_and_controller_selection_change_independently_while_waiting() {
         assert!(result.status.success(), "{result:?}");
         check("bluetooth", "dualsense", false, "defaults");
     }
-    assert_eq!(fs::read_to_string(&startup).unwrap(), startup_contents);
+    // Loading the startup profile migrated its ignored controller fields away
+    // and otherwise left the file alone.
+    assert_eq!(
+        fs::read_to_string(&startup).unwrap(),
+        "version = 1\n[gyro]\n[keyboard]\ngrab_touchpad = true\n"
+    );
     let result = Command::new(binary)
         .arg("--reload-profile")
         .arg(&reload)
@@ -860,7 +865,9 @@ fn shared_control_client_preserves_requests_and_reports_rejection() {
             .unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::Other);
         assert!(error.to_string().contains("controller selection rejected"));
-        client.load_profile(&profile).unwrap();
+        client
+            .load_profile_contents(&profile, b"version = 1\n")
+            .unwrap();
     });
 }
 

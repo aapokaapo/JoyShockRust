@@ -899,8 +899,9 @@ old virtual gamepad disappears, the process PID stays the same, and
 the new controller uses the same bindings. Start with the second
 controller disconnected to verify the service waits for it.
 
-While connected, load a preset that changes a binding and specifies
-legacy controller fields. Confirm the new binding applies and the
+While connected, load a preset that changes a binding and still has
+the old `[bridge]` controller fields. Confirm the fields are removed from
+the file, the new binding applies and the
 current virtual gamepad remains connected. Repeat with
 `--reload-profile` and while waiting for the selected controller.
 Use `--status` to verify that the selection fields and session counters

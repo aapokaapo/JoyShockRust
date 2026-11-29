@@ -79,11 +79,6 @@ pub fn group(
         )
         .build();
     let parsed = current.parse::<AimMode>().ok();
-    // Show legacy names such as sensor-fusion as the mode they select.
-    let current = match parsed {
-        Some(mode) => mode.as_str(),
-        None => current,
-    };
     let mode = Rc::new(Cell::new(parsed));
 
     let description = gtk::Label::builder()

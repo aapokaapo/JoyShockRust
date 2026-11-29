@@ -135,10 +135,8 @@ impl Status {
             active_profile: field(Field::ProfilePathHex).and_then(decode_profile_path),
             outputs_paused: field(Field::OutputsPaused) == Some("true"),
             emulation_master: enabled(Field::EmulationMasterEnabled),
-            gamepad_selected: enabled(Field::VirtualGamepadSelected)
-                .or_else(|| enabled(Field::VirtualGamepadEnabled)),
-            gyro_mouse_selected: enabled(Field::GyroMouseSelected)
-                .or_else(|| enabled(Field::GyroMouseEnabled)),
+            gamepad_selected: enabled(Field::VirtualGamepadSelected),
+            gyro_mouse_selected: enabled(Field::GyroMouseSelected),
             bridge: 0,
         })
     }
@@ -479,7 +477,7 @@ impl Desktop {
     }
 
     fn control(&self) -> io::Result<ControlClient> {
-        paths::runtime_socket_or_error(RELOAD_SOCKET, true).map(ControlClient::new)
+        paths::runtime_socket_or_error(RELOAD_SOCKET).map(ControlClient::new)
     }
 
     fn set_outputs_paused(&self, paused: bool) -> io::Result<()> {
@@ -539,7 +537,12 @@ impl Desktop {
                     transport: Some("auto"),
                 })?;
             }
-            Action::Load(path) => self.control()?.load_profile(path)?,
+            Action::Load(path) => {
+                let loaded = joyshockrust_config::profile_file::load(path)?;
+                loaded.report(path);
+                self.control()?
+                    .load_profile_contents(path, loaded.text.as_bytes())?;
+            }
             Action::Edit | Action::OpenEditor => {
                 unreachable!("the editor is handled by the tray loop")
             }
@@ -656,7 +659,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         bridge: env::current_exe()?.with_file_name(paths::BRIDGE_BINARY),
         config: paths::config_home(paths::absolute_env("XDG_CONFIG_HOME"), Some(home))
             .expect("absolute home has a config fallback"),
-        status_socket: paths::runtime_socket(STATUS_SOCKET, true)
+        status_socket: paths::runtime_socket(STATUS_SOCKET)
             .ok_or("XDG_RUNTIME_DIR must be an absolute path")?,
     };
     let (sender, receiver) = mpsc::channel();

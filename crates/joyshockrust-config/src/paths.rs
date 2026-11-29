@@ -80,18 +80,20 @@ pub fn startup_profile_from_env() -> io::Result<PathBuf> {
         })
 }
 
-/// Some clients have historically accepted a relative runtime directory.
-pub fn runtime_socket(name: &str, absolute_required: bool) -> Option<PathBuf> {
-    let path = env::var_os("XDG_RUNTIME_DIR")
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)?;
-    (!absolute_required || path.is_absolute()).then(|| path.join(APP_DIRECTORY).join(name))
+/// `$XDG_RUNTIME_DIR/joyshockrust/<name>`. A relative runtime directory is
+/// ignored, as the XDG Base Directory specification requires.
+pub fn runtime_socket(name: &str) -> Option<PathBuf> {
+    absolute_env("XDG_RUNTIME_DIR").map(|path| path.join(APP_DIRECTORY).join(name))
 }
 
 /// [`runtime_socket`] with the error every client reports when it is missing.
-pub fn runtime_socket_or_error(name: &str, absolute_required: bool) -> io::Result<PathBuf> {
-    runtime_socket(name, absolute_required)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "XDG_RUNTIME_DIR is unset"))
+pub fn runtime_socket_or_error(name: &str) -> io::Result<PathBuf> {
+    runtime_socket(name).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            "XDG_RUNTIME_DIR is unset or not an absolute path",
+        )
+    })
 }
 
 pub fn profile_paths(directory: &Path, startup: Option<&Path>) -> Vec<PathBuf> {

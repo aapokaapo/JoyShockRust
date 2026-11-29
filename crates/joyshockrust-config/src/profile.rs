@@ -12,10 +12,7 @@ use joyshockrust_mapping::{
 use joyshockrust_motion::stick_response::StickCurve;
 use serde::Deserialize;
 
-use crate::{
-    PROFILE_VERSION,
-    controller::{ControllerId, ModelSelection, Selection},
-};
+use crate::PROFILE_VERSION;
 
 pub mod gyro;
 pub mod keys;
@@ -25,7 +22,6 @@ pub mod keys;
 struct FileProfile {
     version: u32,
     bridge: Option<BridgeFile>,
-    stick_curve: Option<f32>,
     stick_curve_left: Option<f32>,
     stick_curve_right: Option<f32>,
     #[serde(default)]
@@ -246,13 +242,6 @@ impl Default for BridgeOptions {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BridgeFile {
-    // Allow existing profiles to load while their controller settings move out of the profile.
-    #[serde(rename = "transport")]
-    _legacy_transport: Option<Selection>,
-    #[serde(rename = "model")]
-    _legacy_model: Option<ModelSelection>,
-    #[serde(rename = "controller_id")]
-    _legacy_controller_id: Option<ControllerId>,
     gamepad: Option<OutputKind>,
     rumble: Option<bool>,
     virtual_gamepad: Option<bool>,
@@ -315,11 +304,8 @@ pub fn parse(
         )
         .into());
     }
-    let stick_curve = StickCurve::from_profile(
-        profile.stick_curve,
-        profile.stick_curve_left,
-        profile.stick_curve_right,
-    )?;
+    let stick_curve =
+        StickCurve::from_profile(profile.stick_curve_left, profile.stick_curve_right)?;
     let mut remaps = ButtonRemaps::default();
     for rule in &profile.remap_buttons {
         remaps.add(rule)?;

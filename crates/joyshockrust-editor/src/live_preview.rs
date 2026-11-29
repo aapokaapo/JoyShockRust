@@ -24,7 +24,7 @@ pub struct LivePreview(Rc<Hub>);
 impl Default for LivePreview {
     fn default() -> Self {
         Self(Rc::new(Hub {
-            path: joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::STATUS_SOCKET, true),
+            path: joyshockrust_config::paths::runtime_socket(joyshockrust_ipc::STATUS_SOCKET),
             ..Hub::default()
         }))
     }
