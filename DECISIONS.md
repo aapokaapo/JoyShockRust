@@ -933,7 +933,12 @@ and its heading recentres over about 3 s because there is no magnetometer.
 The preview carries only the latest reading, so the editor integrates it
 over the time between updates and restarts from gravity after a 100 ms
 pause. Without live data it plays a demonstration sway, which stays
-still when GTK animations are disabled. The axis signs assume PlayStation device axes, with Y up
+still when GTK animations are disabled. A square panel beside the model
+shows the mouse movement this rotation produces in the selected space. It
+feeds the same readings, or rates and gravity derived from the
+demonstration pose, into the motion crate's `process_aim` with the
+gyro mouse's pointer signs. The cursor drifts back to the centre over
+about 1.5 s and leaves a 3 s trail, so the shape of the motion stays visible. The axis signs assume PlayStation device axes, with Y up
 and Z toward the player when the controller is flat, and still need a
 physical check for roll and lean.
 [GyroWiki player space article, reviewed 2026-11-29](http://gyrowiki.jibbsmart.com/blog:player-space-gyro-and-alternatives-explained),

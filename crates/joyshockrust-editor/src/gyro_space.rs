@@ -2,6 +2,7 @@
 
 use std::{
     cell::{Cell, RefCell},
+    collections::VecDeque,
     f64::consts::TAU,
     rc::Rc,
     time::Instant,
@@ -9,7 +10,7 @@ use std::{
 
 use adw::{gtk, prelude::*};
 use joyshockrust_ipc::telemetry::ImuReading;
-use joyshockrust_motion::AimMode;
+use joyshockrust_motion::{AimMode, Calibration, ImuSample, MotionConfig, MotionEngine};
 
 use crate::live_preview::LivePreview;
 
@@ -96,6 +97,16 @@ pub fn group(
         .margin_top(6)
         .build();
     area.update_property(&[gtk::accessible::Property::Label("Gyro space illustration")]);
+    area.set_hexpand(true);
+    let mouse = gtk::DrawingArea::builder()
+        .content_width(TRACE_SIZE)
+        .content_height(TRACE_SIZE)
+        .valign(gtk::Align::Center)
+        .margin_top(6)
+        .build();
+    mouse.update_property(&[gtk::accessible::Property::Label(
+        "Mouse movement in the selected gyro space",
+    )]);
     let source = gtk::Label::builder()
         .wrap(true)
         .css_classes(["caption", "dim-label"])
@@ -103,7 +114,10 @@ pub fn group(
     let legend = gtk::Label::builder()
         .wrap(true)
         .css_classes(["caption", "dim-label"])
-        .label("Blue · Sideways aim axis    Orange · Up and down axis    Dashed · Forgiven range")
+        .label(
+            "Blue · Sideways aim axis    Orange · Up and down axis    Dashed · Forgiven range    \
+             Right · Mouse movement this rotation produces",
+        )
         .build();
     let show = {
         let description = description.clone();
@@ -135,8 +149,17 @@ pub fn group(
 
     let started = Instant::now();
     let pose = Rc::new(RefCell::new(Pose::default()));
+    let trace = Rc::new(RefCell::new(Trace::new(started)));
+    let demo_time = move |area: &gtk::DrawingArea| {
+        if area.settings().is_gtk_enable_animations() {
+            started.elapsed().as_secs_f64()
+        } else {
+            1.2
+        }
+    };
     area.set_draw_func({
         let pose = pose.clone();
+        let mode = mode.clone();
         move |area, cr, width, height| {
             let Some(mode) = mode.get() else {
                 return;
@@ -156,12 +179,7 @@ pub fn group(
                 pose.orientation.axes()
             } else {
                 // Without a controller, demonstrate the space with a gentle sway.
-                let time = if area.settings().is_gtk_enable_animations() {
-                    started.elapsed().as_secs_f64()
-                } else {
-                    1.2
-                };
-                demo_orientation(time)
+                demo_orientation(demo_time(area)).axes()
             };
             draw(
                 cr,
@@ -184,32 +202,71 @@ pub fn group(
         }
     };
     set_source(false);
+    mouse.set_draw_func({
+        let trace = trace.clone();
+        let mode = mode.clone();
+        move |area, cr, width, height| {
+            let style = area.style_context();
+            let fg = rgb(style.color());
+            let accent = rgb(style.lookup_color("accent_color").unwrap_or(style.color()));
+            let trace = trace.borrow();
+            let points = if mode.get().is_some() {
+                trace.points()
+            } else {
+                &VecDeque::new()
+            };
+            draw_trace(cr, f64::from(width), f64::from(height), points, fg, accent);
+        }
+    });
     live.watch(&area, {
         let pose = pose.clone();
+        let trace = trace.clone();
+        let mode = mode.clone();
         let area = area.clone();
+        let mouse = mouse.clone();
         move |frame| {
             let reading = frame
                 .and_then(|frame| frame.history.imu)
                 .map(|(imu, _)| imu);
+            let now = Instant::now();
             let mut pose = pose.borrow_mut();
             let was_live = pose.live;
-            pose.observe(reading, Instant::now());
+            pose.observe(reading, now);
             if pose.live != was_live {
                 set_source(pose.live);
+                trace.borrow_mut().reset();
+            }
+            if let (Some(reading), Some(mode)) = (reading, mode.get()) {
+                trace
+                    .borrow_mut()
+                    .feed(mode, now, reading.gyro_dps, reading.accel_g);
             }
             area.queue_draw();
+            mouse.queue_draw();
         }
     });
-    area.add_tick_callback(move |area, _| {
-        if !pose.borrow().live && area.settings().is_gtk_enable_animations() {
-            area.queue_draw();
+    area.add_tick_callback({
+        let mouse = mouse.clone();
+        move |area, _| {
+            if !pose.borrow().live && area.settings().is_gtk_enable_animations() {
+                if let Some(mode) = mode.get() {
+                    trace
+                        .borrow_mut()
+                        .feed_demo(mode, Instant::now(), demo_time(area));
+                }
+                area.queue_draw();
+                mouse.queue_draw();
+            }
+            gtk::glib::ControlFlow::Continue
         }
-        gtk::glib::ControlFlow::Continue
     });
 
+    let scene = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    scene.append(&area);
+    scene.append(&mouse);
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 4);
     panel.append(&description);
-    panel.append(&area);
+    panel.append(&scene);
     panel.append(&source);
     panel.append(&legend);
     group.add(&panel);
@@ -262,6 +319,25 @@ impl Orientation {
         ];
         let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
         Self(q.map(|v| v / norm))
+    }
+
+    fn inverse(self) -> Self {
+        let [w, x, y, z] = self.0;
+        Self([w, -x, -y, -z])
+    }
+
+    /// Rotation vector `axis * angle`, in radians.
+    fn rotation_vector(self) -> Vec3 {
+        let [w, x, y, z] = if self.0[0] < 0.0 {
+            self.0.map(|v| -v)
+        } else {
+            self.0
+        };
+        let sin = (x * x + y * y + z * z).sqrt();
+        if sin < 1e-12 {
+            return [0.0; 3];
+        }
+        scale([x, y, z], 2.0 * sin.atan2(w) / sin)
     }
 
     fn rotate(self, v: Vec3) -> Vec3 {
@@ -363,13 +439,175 @@ fn level_from_gravity(accel_g: Vec3) -> Option<Orientation> {
     Some(Orientation::from_axis_angle(axis, angle))
 }
 
-/// Demonstration orientation at `time` seconds as device axes in world space.
-fn demo_orientation(time: f64) -> [Vec3; 3] {
+/// Demonstration orientation at `time` seconds: the controller sways in
+/// heading, pitch and roll at unrelated rates.
+fn demo_orientation(time: f64) -> Orientation {
+    let heading = (28.0 * (time * 0.45).sin()).to_radians();
     let pitch = (25.0 + 30.0 * (time * 0.55).sin()).to_radians();
     let roll = (22.0 * (time * 0.37).sin()).to_radians();
-    Orientation::from_axis_angle([1.0, 0.0, 0.0], pitch)
+    Orientation::from_axis_angle([0.0, 1.0, 0.0], heading)
+        .then(Orientation::from_axis_angle([1.0, 0.0, 0.0], pitch))
         .then(Orientation::from_axis_angle([0.0, 0.0, 1.0], -roll))
-        .axes()
+}
+
+/// Side of the square mouse movement panel, in pixels.
+const TRACE_SIZE: i32 = 180;
+/// Seconds of mouse movement kept in the trail.
+const TRACE_SECONDS: f64 = 3.0;
+/// Seconds for the cursor to drift halfway back to the centre, so a turn
+/// stays visible without leaving the panel.
+const TRACE_RECENTER_SECONDS: f64 = 1.5;
+/// Panel half-widths per degree of aim.
+const TRACE_SCALE: f64 = 1.0 / 20.0;
+
+/// Mouse movement produced by the real motion engine in the selected space.
+struct Trace {
+    engine: MotionEngine,
+    mode: Option<AimMode>,
+    start: Instant,
+    last: Option<Instant>,
+    demo: Option<(f64, Orientation)>,
+    cursor: [f64; 2],
+    points: VecDeque<(Instant, [f64; 2])>,
+}
+
+impl Trace {
+    fn new(start: Instant) -> Self {
+        let config = MotionConfig {
+            // The same pointer directions as the bridge's gyro mouse.
+            sensitivity_x: -1.0,
+            sensitivity_y: -1.0,
+            max_gap_ns: 200_000_000,
+        };
+        Self {
+            engine: MotionEngine::new(config, Calibration::default()).expect("valid trace config"),
+            mode: None,
+            start,
+            last: None,
+            demo: None,
+            cursor: [0.0; 2],
+            points: VecDeque::new(),
+        }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::new(self.start);
+    }
+
+    fn points(&self) -> &VecDeque<(Instant, [f64; 2])> {
+        &self.points
+    }
+
+    /// Integrate one calibrated reading taken at `now` in `mode`.
+    fn feed(&mut self, mode: AimMode, now: Instant, gyro_dps: [f32; 3], accel_g: [f32; 3]) {
+        if self.mode != Some(mode) {
+            self.reset();
+            self.mode = Some(mode);
+        }
+        let sample = ImuSample {
+            timestamp_ns: now.saturating_duration_since(self.start).as_nanos() as u64,
+            gyro_dps,
+            accel_g,
+        };
+        let delta = self.engine.process_aim(mode, sample).unwrap_or_else(|_| {
+            // Repeated timestamps, pauses or invalid readings start a new segment.
+            self.engine.reset_segment();
+            let _ = self.engine.process_aim(mode, sample);
+            [0.0; 2]
+        });
+        let dt = self.last.map_or(0.0, |last| {
+            now.saturating_duration_since(last).as_secs_f64()
+        });
+        self.last = Some(now);
+        let keep = (-dt / TRACE_RECENTER_SECONDS).exp();
+        self.cursor = std::array::from_fn(|axis| {
+            (self.cursor[axis] * keep + f64::from(delta[axis]) * TRACE_SCALE).clamp(-1.0, 1.0)
+        });
+        self.points.push_back((now, self.cursor));
+        while self.points.front().is_some_and(|&(time, _)| {
+            now.saturating_duration_since(time).as_secs_f64() > TRACE_SECONDS
+        }) {
+            self.points.pop_front();
+        }
+    }
+
+    /// Derive gyro and gravity readings from the demonstration motion.
+    fn feed_demo(&mut self, mode: AimMode, now: Instant, time: f64) {
+        let orientation = demo_orientation(time);
+        let previous = self.demo.replace((time, orientation));
+        let Some((previous_time, previous)) = previous.filter(|&(t, _)| time > t) else {
+            return;
+        };
+        let rate = scale(
+            previous.inverse().then(orientation).rotation_vector(),
+            1.0 / (time - previous_time),
+        );
+        let up = orientation.inverse().rotate([0.0, 1.0, 0.0]);
+        self.feed(
+            mode,
+            now,
+            rate.map(|r| r.to_degrees() as f32),
+            up.map(|g| g as f32),
+        );
+    }
+}
+
+/// Draws the recent mouse movement as a fading trail ending at the cursor.
+fn draw_trace(
+    cr: &gtk::cairo::Context,
+    width: f64,
+    height: f64,
+    points: &VecDeque<(Instant, [f64; 2])>,
+    fg: Vec3,
+    accent: Vec3,
+) {
+    let side = width.min(height) - 2.0;
+    let (left, top) = ((width - side) / 2.0, (height - side) / 2.0);
+    let half = side / 2.0;
+    let at = |[x, y]: [f64; 2]| {
+        (
+            left + half + x * (half - 6.0),
+            top + half + y * (half - 6.0),
+        )
+    };
+    let source = |rgb: Vec3, alpha: f64| cr.set_source_rgba(rgb[0], rgb[1], rgb[2], alpha);
+
+    cr.rectangle(left, top, side, side);
+    source(fg, 0.05);
+    let _ = cr.fill_preserve();
+    source(fg, 0.25);
+    cr.set_line_width(1.0);
+    let _ = cr.stroke();
+    source(fg, 0.15);
+    cr.move_to(left + half, top + 6.0);
+    cr.line_to(left + half, top + side - 6.0);
+    cr.move_to(left + 6.0, top + half);
+    cr.line_to(left + side - 6.0, top + half);
+    let _ = cr.stroke();
+    cr.set_font_size(11.0);
+    source(fg, 0.55);
+    cr.move_to(left + 6.0, top + 14.0);
+    let _ = cr.show_text("Mouse");
+
+    let Some(&(newest, cursor)) = points.back() else {
+        return;
+    };
+    cr.set_line_width(2.0);
+    cr.set_line_cap(gtk::cairo::LineCap::Round);
+    for pair in points.iter().collect::<Vec<_>>().windows(2) {
+        let (time, from) = *pair[0];
+        let (_, to) = *pair[1];
+        let age = newest.saturating_duration_since(time).as_secs_f64() / TRACE_SECONDS;
+        source(accent, (1.0 - age).clamp(0.0, 1.0) * 0.85);
+        let (a, b) = (at(from), at(to));
+        cr.move_to(a.0, a.1);
+        cr.line_to(b.0, b.1);
+        let _ = cr.stroke();
+    }
+    let (x, y) = at(cursor);
+    source(accent, 1.0);
+    cr.arc(x, y, 4.5, 0.0, TAU);
+    let _ = cr.fill();
 }
 
 fn add(a: Vec3, b: Vec3) -> Vec3 {
@@ -816,7 +1054,7 @@ mod tests {
 
     #[test]
     fn gravity_spaces_keep_their_axes_level_while_local_axes_tilt() {
-        let device = demo_orientation(1.0);
+        let device = demo_orientation(1.0).axes();
         let local = axes(AimMode::Gyro, device);
         assert!(local.turn[0][1] < 0.99);
         assert_eq!(axes(AimMode::WorldTurn, device).turn, vec![[0.0, 1.0, 0.0]]);
@@ -896,6 +1134,64 @@ mod tests {
         ));
     }
 
+    fn trace_end(mode: AimMode, gyro_dps: [f32; 3], accel_g: [f32; 3]) -> [f64; 2] {
+        let start = Instant::now();
+        let mut trace = Trace::new(start);
+        for ms in (0..=100).step_by(10) {
+            trace.feed(
+                mode,
+                start + std::time::Duration::from_millis(ms),
+                gyro_dps,
+                accel_g,
+            );
+        }
+        trace.points.back().unwrap().1
+    }
+
+    #[test]
+    fn mouse_trace_moves_like_the_gyro_mouse_in_each_space() {
+        let flat = [0.0, 1.0, 0.0];
+        // Turning left (positive yaw) moves the mouse left.
+        let [x, y] = trace_end(AimMode::Gyro, [0.0, 90.0, 0.0], flat);
+        assert!(x < -0.1 && y.abs() < 1e-6, "{x} {y}");
+        // Rolling does nothing in local yaw but turns in local roll.
+        assert_eq!(trace_end(AimMode::Gyro, [0.0, 0.0, 90.0], flat)[0], 0.0);
+        assert!(trace_end(AimMode::LocalRoll, [0.0, 0.0, 90.0], flat)[0] < -0.1);
+        // Pitching up moves the mouse up.
+        assert!(trace_end(AimMode::PlayerTurn, [90.0, 0.0, 0.0], flat)[1] < -0.1);
+        // Lying on its back, yaw about the device axis is roll for the player.
+        let upright = [0.0, 0.0, 1.0];
+        assert!(trace_end(AimMode::Gyro, [0.0, 90.0, 0.0], upright)[0] < -0.1);
+        assert!(trace_end(AimMode::WorldTurn, [0.0, 90.0, 0.0], upright)[0].abs() < 1e-3);
+    }
+
+    #[test]
+    fn demo_motion_produces_movement_and_mode_changes_clear_the_trail() {
+        let start = Instant::now();
+        let mut trace = Trace::new(start);
+        for frame in 0..120 {
+            let seconds = f64::from(frame) / 60.0;
+            trace.feed_demo(
+                AimMode::PlayerTurn,
+                start + std::time::Duration::from_secs_f64(seconds),
+                seconds,
+            );
+        }
+        assert!(trace.points.len() > 100);
+        assert!(
+            trace
+                .points
+                .iter()
+                .any(|&(_, [x, y])| x.abs() > 0.05 || y.abs() > 0.05)
+        );
+        trace.feed_demo(
+            AimMode::WorldLean,
+            start + std::time::Duration::from_secs(3),
+            3.0,
+        );
+        assert!(trace.points.len() <= 1);
+    }
+
     /// Renders every mode to `GYRO_SPACE_RENDER_DIR` as raw BGRA images.
     #[test]
     #[ignore = "writes images for visual review"]
@@ -910,13 +1206,30 @@ mod tests {
             pitch: [0.90, 0.38, 0.0],
         };
         for mode in AimMode::ALL {
+            let start = Instant::now();
+            let mut trace = Trace::new(start);
+            let end = 6.0;
+            for frame in 0..=360 {
+                let seconds = end * f64::from(frame) / 360.0;
+                let now = start + std::time::Duration::from_secs_f64(seconds);
+                trace.feed_demo(mode, now, seconds);
+            }
             let mut surface =
-                gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 440, 260).unwrap();
+                gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 640, 260).unwrap();
             {
                 let cr = gtk::cairo::Context::new(&surface).unwrap();
                 cr.set_source_rgb(0.98, 0.98, 0.98);
                 cr.paint().unwrap();
-                draw(&cr, 440.0, 260.0, mode, demo_orientation(1.2), colors);
+                draw(
+                    &cr,
+                    440.0,
+                    260.0,
+                    mode,
+                    demo_orientation(end).axes(),
+                    colors,
+                );
+                cr.translate(450.0, 40.0);
+                draw_trace(&cr, 180.0, 180.0, trace.points(), colors.fg, colors.turn);
             }
             surface.flush();
             let data = surface.data().unwrap().to_vec();
