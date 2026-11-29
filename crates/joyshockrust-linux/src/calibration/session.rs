@@ -41,22 +41,22 @@ pub enum LeaseAction {
     Release(u64),
 }
 
-pub(super) struct LeaseRequest {
-    pub(super) action: LeaseAction,
-    pub(super) reply: SyncSender<bool>,
+pub(crate) struct LeaseRequest {
+    pub(crate) action: LeaseAction,
+    pub(crate) reply: SyncSender<bool>,
     /// A profile the session wrote a calibration to. The main loop reloads
     /// it when it is the active profile.
-    pub(super) saved_profile: Option<PathBuf>,
+    pub(crate) saved_profile: Option<PathBuf>,
 }
 
 /// The main loop's side of the session thread.
-pub(super) struct Server {
-    pub(super) wake: UnixStream,
+pub(crate) struct Server {
+    pub(crate) wake: UnixStream,
     requests: Receiver<LeaseRequest>,
 }
 
 impl Server {
-    pub(super) fn start(listener: UnixListener, config: Config) -> io::Result<Self> {
+    pub(crate) fn start(listener: UnixListener, config: Config) -> io::Result<Self> {
         let (wake, notify) = UnixStream::pair()?;
         wake.set_nonblocking(true)?;
         let (sender, requests) = sync_channel(1);
@@ -71,7 +71,7 @@ impl Server {
         Ok(Self { wake, requests })
     }
 
-    pub(super) fn receive(&self) -> io::Result<Option<LeaseRequest>> {
+    pub(crate) fn receive(&self) -> io::Result<Option<LeaseRequest>> {
         match (&self.wake).read(&mut [0]) {
             Ok(0) => return Err(io::Error::other("calibration session thread stopped")),
             Ok(_) => {}
@@ -83,7 +83,7 @@ impl Server {
 }
 
 /// Persistence used by sessions. Tests replace the files with a record.
-pub(super) trait Store: Send + 'static {
+pub(crate) trait Store: Send + 'static {
     fn save_gyro(&self, controller: &str, bias_dps: [f32; 3]) -> Result<(), String>;
     fn save_game(
         &self,
@@ -94,11 +94,11 @@ pub(super) trait Store: Send + 'static {
     ) -> Result<f64, String>;
 }
 
-pub(super) struct Files;
+pub(crate) struct Files;
 
 impl Store for Files {
     fn save_gyro(&self, controller: &str, bias_dps: [f32; 3]) -> Result<(), String> {
-        crate::gyro_calibration::save_for(controller, bias_dps).map_err(|err| err.to_string())
+        super::gyro::save_for(controller, bias_dps).map_err(|err| err.to_string())
     }
 
     fn save_game(
@@ -108,23 +108,23 @@ impl Store for Files {
         sensitivity: f64,
         turns: u32,
     ) -> Result<f64, String> {
-        crate::game_calibration::save_measurement(profile, counts, sensitivity, turns)
+        super::game::save_measurement(profile, counts, sensitivity, turns)
             .map_err(|err| err.to_string())
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Timeouts {
+pub(crate) struct Timeouts {
     /// Time for a new client to send its `begin` request.
-    pub(super) handshake: Duration,
+    pub(crate) handshake: Duration,
     /// Time for the main loop to grant or release a lease.
-    pub(super) lease: Duration,
+    pub(crate) lease: Duration,
     /// Upper bound for a stationary gyro measurement.
-    pub(super) gyro: Duration,
+    pub(crate) gyro: Duration,
     /// Upper bound for an RWC stick sweep, which waits on the user.
-    pub(super) game: Duration,
+    pub(crate) game: Duration,
     /// Session lifetime without a client request while nothing is measured.
-    pub(super) idle: Duration,
+    pub(crate) idle: Duration,
 }
 
 impl Default for Timeouts {
@@ -139,11 +139,11 @@ impl Default for Timeouts {
     }
 }
 
-pub(super) struct Config {
+pub(crate) struct Config {
     /// Executable providing the measurement worker modes.
-    pub(super) program: PathBuf,
-    pub(super) timeouts: Timeouts,
-    pub(super) store: Box<dyn Store>,
+    pub(crate) program: PathBuf,
+    pub(crate) timeouts: Timeouts,
+    pub(crate) store: Box<dyn Store>,
 }
 
 struct Leases {

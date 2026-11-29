@@ -40,7 +40,7 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
                 "expected sensitivity, controller node and calibration window process ID".into(),
             );
         }
-        crate::gyro_calibration::guard_window_process(parent)?;
+        super::gyro::guard_window_process(parent)?;
         let mut stdout = io::stdout().lock();
         let counts = measure_with_stick(sensitivity, Some(Path::new(&hidraw)), |progress| {
             writeln!(stdout, "{}", progress.token())?;

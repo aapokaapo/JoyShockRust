@@ -1,7 +1,7 @@
-mod calibration;
 mod profile_work;
 
-pub use self::calibration::LeaseAction;
+use crate::calibration::session;
+pub use crate::calibration::session::LeaseAction;
 
 use self::profile_work::{
     Completion, PrepareError, PreparedProfile, ProfileInput, ProfileOrigin, Worker,
@@ -59,7 +59,7 @@ pub struct Reload {
     load_socket: Option<UnixDatagram>,
     outcome: Cell<Outcome>,
     worker: Worker,
-    calibration: Option<calibration::Server>,
+    calibration: Option<session::Server>,
     lease: Cell<Option<Lease>>,
     /// The file behind the running profile, if it came from one.
     active: RefCell<Option<PathBuf>>,
@@ -503,7 +503,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-fn start_calibration(reload_socket: &Path) -> io::Result<calibration::Server> {
+fn start_calibration(reload_socket: &Path) -> io::Result<session::Server> {
     let path = calibration_socket_path(reload_socket);
     let listener = UnixListener::bind(&path).map_err(|err| {
         io::Error::new(
@@ -511,12 +511,12 @@ fn start_calibration(reload_socket: &Path) -> io::Result<calibration::Server> {
             format!("could not bind {}: {err}", path.display()),
         )
     })?;
-    calibration::Server::start(
+    session::Server::start(
         listener,
-        calibration::Config {
+        session::Config {
             program: std::env::current_exe()?,
-            timeouts: calibration::Timeouts::default(),
-            store: Box::new(calibration::Files),
+            timeouts: session::Timeouts::default(),
+            store: Box::new(session::Files),
         },
     )
 }
@@ -1202,8 +1202,8 @@ mod tests {
             BridgeMessage, ClientMessage, CloseReason, Progress, SessionKind,
         };
 
-        use super::super::calibration::{Config, Server, Store, Timeouts};
         use super::*;
+        use crate::calibration::session::{Config, Server, Store, Timeouts};
 
         const WORKER: &str = r#"#!/bin/sh
 case "$1:$2" in

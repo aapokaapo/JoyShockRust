@@ -1,12 +1,11 @@
 mod adaptive_trigger;
 mod benchmark;
+mod calibration;
 mod cli;
 mod controller_config;
 mod diagnostics;
 mod discovery;
-mod game_calibration;
 mod gamepad;
-mod gyro_calibration;
 mod gyro_mouse;
 mod haptics;
 #[allow(unsafe_code)]
@@ -214,7 +213,7 @@ fn serve_session(
             || {
                 let factory = hidraw::read_factory_calibration(input, identity.transport).ok();
                 let bias = factory
-                    .and_then(|_| gyro_calibration::load(input))
+                    .and_then(|_| calibration::gyro::load(input))
                     .unwrap_or_default();
                 (factory, bias)
             },

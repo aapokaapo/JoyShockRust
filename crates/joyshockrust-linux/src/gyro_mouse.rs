@@ -12,7 +12,7 @@ use joyshockrust_input::{FactoryCalibration, InputReport, Transport};
 use joyshockrust_motion::{Calibration, StationaryCalibration, pointer::PointerMotion};
 
 use super::{
-    gyro_calibration::{self, BiasWriter},
+    calibration::gyro::{self as gyro_calibration, BiasWriter},
     gyro_gate::GyroGate,
     haptics::{Cue, Haptics},
     hidraw::ControllerId,

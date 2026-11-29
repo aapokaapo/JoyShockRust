@@ -43,7 +43,7 @@ open device handles and read settings. Force feedback and touchpad grabs
 share the evdev node lookup under the physical controller. Calibration
 persistence and PCM haptics use worker paths when needed. The steady-state report path avoids
 filesystem work, blocking IPC and shared configuration locks.
-[Command codec](crates/joyshockrust-ipc/src/control.rs) · [Discovery](crates/joyshockrust-linux/src/discovery.rs) · [Calibration storage](crates/joyshockrust-linux/src/gyro_calibration.rs) · [Haptics](crates/joyshockrust-linux/src/haptics.rs)
+[Command codec](crates/joyshockrust-ipc/src/control.rs) · [Discovery](crates/joyshockrust-linux/src/discovery.rs) · [Calibration storage](crates/joyshockrust-linux/src/calibration/gyro.rs) · [Haptics](crates/joyshockrust-linux/src/haptics.rs)
 
 The profile worker reads and compiles live profiles and persists the
 selected profile. The bridge applies a prepared profile between report
