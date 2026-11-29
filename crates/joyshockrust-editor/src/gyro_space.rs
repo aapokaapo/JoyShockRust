@@ -154,7 +154,7 @@ pub fn group(
         if area.settings().is_gtk_enable_animations() {
             started.elapsed().as_secs_f64()
         } else {
-            1.2
+            0.0
         }
     };
     area.set_draw_func({
@@ -439,11 +439,16 @@ fn level_from_gravity(accel_g: Vec3) -> Option<Orientation> {
     Some(Orientation::from_axis_angle(axis, angle))
 }
 
+/// Rotation about X, in degrees, at the centre of the demonstration motion.
+/// Positive values raise the controller's front edge.
+const DEMO_REST_PITCH_DEG: f64 = -30.0;
+
 /// Demonstration orientation at `time` seconds: the controller sways in
-/// heading, pitch and roll at unrelated rates.
+/// heading, pitch and roll at unrelated rates around its rest pose, and
+/// starts exactly at the rest pose.
 fn demo_orientation(time: f64) -> Orientation {
     let heading = (28.0 * (time * 0.45).sin()).to_radians();
-    let pitch = (25.0 + 30.0 * (time * 0.55).sin()).to_radians();
+    let pitch = (DEMO_REST_PITCH_DEG + 30.0 * (time * 0.55).sin()).to_radians();
     let roll = (22.0 * (time * 0.37).sin()).to_radians();
     Orientation::from_axis_angle([0.0, 1.0, 0.0], heading)
         .then(Orientation::from_axis_angle([1.0, 0.0, 0.0], pitch))
@@ -933,6 +938,15 @@ mod tests {
             pose.orientation.rotate([1.0, 0.0, 0.0]),
             [0.0, -1.0, 0.0]
         ));
+    }
+
+    #[test]
+    fn demonstration_starts_pitched_minus_30_degrees_about_x() {
+        let start = demo_orientation(0.0);
+        let expected = Orientation::from_axis_angle([1.0, 0.0, 0.0], (-30f64).to_radians());
+        for axis in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
+            assert!(close(start.rotate(axis), expected.rotate(axis)));
+        }
     }
 
     #[test]
