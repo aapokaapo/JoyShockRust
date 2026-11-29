@@ -715,6 +715,16 @@ Gamepad and gyro mouse selections are process-local and independent.
 The master switch suppresses both outputs while retaining the selections.
 Status exposes the master, individual choices, and effective output states.
 
+2026-11-29. The tray remembers the master, gamepad and gyro mouse switches
+the user sets in `$XDG_CONFIG_HOME/joyshockrust/outputs`, replacing the file
+atomically after the bridge accepts each change. Each new bridge process
+the tray sees, identified by its status stream instance, receives the
+remembered choices once outputs are not paused. Individual switches are
+sent before the master is turned off, and after it is turned on, because
+the bridge rejects them while the master is off. Switches the user has
+never changed keep the bridge's startup choice. The bridge itself stays
+free of desktop state.
+
 ## Bridge-owned calibration sessions
 
 2026-11-26. Before this change the tray paused outputs, started the

@@ -1139,6 +1139,14 @@ window while one is open and check it reports that calibration is in
 progress. Restart the bridge service during a session and check that
 the window reports the cancellation.
 
+Check remembered output choices. Turn off **Gyro mouse** or **Gamepad
+emulation** in the tray, then restart the bridge service and, separately,
+quit and relaunch JoyShockRust. Verify the status socket reports the same
+`virtual_gamepad_selected` and `gyro_mouse_selected` values each time.
+Repeat with the master switch off and check both children keep their
+choices when it is turned back on. Synthetic tests cover the stored file
+and the restore command order.
+
 Install the tray and bridge using the [combined desktop setup](README.md#install-the-service-tray-and-editor-together).
 Run JoyShockRust from the applications menu in a Wayland session with a
 StatusNotifierItem host. Verify the menu with no controller connected,
