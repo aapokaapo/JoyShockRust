@@ -363,12 +363,12 @@ async fn active_profile_description() -> String {
     use joyshockrust_ipc::status::{Field, ProfileSource, decode_profile_path};
 
     let unavailable = "The active profile could not be read.";
-    let Some(address) = crate::controller_input::status_address() else {
+    let Some(address) = crate::bridge_status::status_address() else {
         return unavailable.into();
     };
     let client = gio::SocketClient::new();
     client.set_timeout(1);
-    match crate::controller_input::status_values(
+    match crate::bridge_status::status_values(
         &client,
         &address,
         [Field::ProfilePathHex, Field::ProfileSource],
