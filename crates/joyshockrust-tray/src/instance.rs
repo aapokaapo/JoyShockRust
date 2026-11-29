@@ -23,6 +23,8 @@ use std::{
 const LOCK_FILE: &str = "joyshockrust-tray.lock";
 const SOCKET_FILE: &str = "joyshockrust-tray.sock";
 const TRAY_SERVICE: &str = "joyshockrust-tray.service";
+/// Set by systemd for every process it starts as part of a unit.
+const SYSTEMD_INVOCATION: &str = "INVOCATION_ID";
 const OPEN_EDITOR: &str = "open-editor";
 const ACCEPTED: &str = "ok";
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
@@ -147,6 +149,13 @@ pub fn open_editor(runtime: &Path) -> io::Result<()> {
         .stdin(Stdio::null())
         .status();
     if !unit.as_ref().is_ok_and(|status| status.success()) {
+        if env::var_os(SYSTEMD_INVOCATION).is_some() {
+            // Inside the launch unit, a tray started here would be killed
+            // with the unit's control group when this oneshot exits.
+            return Err(io::Error::other(format!(
+                "could not start {TRAY_SERVICE}; see journalctl --user -u {TRAY_SERVICE}"
+            )));
+        }
         // Without the unit, the tray runs as a child that outlives us.
         Command::new(env::current_exe()?)
             .stdin(Stdio::null())

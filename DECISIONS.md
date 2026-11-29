@@ -803,6 +803,18 @@ because systemd removes that directory when the bridge stops.
 [GApplication uniqueness](https://docs.gtk.org/gio/class.Application.html)
 · [systemd.service Type=oneshot](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html#Type=)
 
+2026-11-29. The tray keeps running when no StatusNotifierWatcher is
+available, for example at login before the panel has registered one or on
+GNOME without an AppIndicator extension. Before this, the tray exited with
+`Watcher(ServiceUnknown)`, so the launch unit started neither the bridge
+nor the editor. The tray now still starts the bridge and serves launcher
+requests, and its icon appears when a watcher registers. Inside the launch
+unit, the launcher no longer starts the tray directly as a fallback, because
+systemd would kill it with the oneshot unit's control group. It reports the
+tray unit's failure instead.
+[ksni assume_sni_available](https://docs.rs/ksni/0.3.7/ksni/struct.TrayServiceBuilder.html#method.assume_sni_available)
+· [systemd.exec INVOCATION_ID](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#%24INVOCATION_ID)
+
 2026-11-24. The desktop launcher uses the editor's bundled DualSense SVG.
 The user installation places it in the `hicolor` fallback theme.
 [Icon Theme Specification](https://specifications.freedesktop.org/icon-theme-spec/latest/)
