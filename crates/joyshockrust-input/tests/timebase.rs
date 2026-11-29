@@ -116,3 +116,54 @@ fn explicit_reset_accepts_a_restarted_device_clock() {
         }
     );
 }
+
+#[test]
+fn a_run_of_backward_reports_starts_a_new_segment() {
+    // A device clock restart without a reconnect, or a host stall of more
+    // than half the counter range, would otherwise freeze motion until the
+    // new clock passed the old count.
+    let mut timebase = Timebase::new(3).unwrap();
+    assert_eq!(timebase.observe(1_000_000), TimestampUpdate::FirstSample);
+    for ticks in 1..8 {
+        assert_eq!(
+            timebase.observe(ticks),
+            TimestampUpdate::OutOfOrder {
+                previous_ticks: 1_000_000
+            }
+        );
+    }
+    assert_eq!(
+        timebase.observe(8),
+        TimestampUpdate::Gap {
+            delta_ticks: 8u32.wrapping_sub(1_000_000)
+        }
+    );
+    assert_eq!(
+        timebase.observe(9),
+        TimestampUpdate::Advanced {
+            elapsed: Duration::from_nanos(333),
+            delta: Duration::from_nanos(333),
+            wrapped: false,
+        }
+    );
+}
+
+#[test]
+fn isolated_backward_reports_do_not_restart_the_segment() {
+    let mut timebase = Timebase::new(3).unwrap();
+    assert_eq!(timebase.observe(100), TimestampUpdate::FirstSample);
+    let mut ticks = 100;
+    for _ in 0..20 {
+        assert_eq!(
+            timebase.observe(ticks - 1),
+            TimestampUpdate::OutOfOrder {
+                previous_ticks: ticks
+            }
+        );
+        ticks += 3;
+        assert!(matches!(
+            timebase.observe(ticks),
+            TimestampUpdate::Advanced { .. }
+        ));
+    }
+}

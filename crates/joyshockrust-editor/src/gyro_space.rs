@@ -222,9 +222,14 @@ pub fn group(
         let pose = pose.clone();
         let trace = trace.clone();
         let mode = mode.clone();
-        let area = area.clone();
-        let mouse = mouse.clone();
+        // The watch handlers live on `area`. Strong references here would
+        // keep every rebuilt Gyro page alive for the life of the editor.
+        let area = area.downgrade();
+        let mouse = mouse.downgrade();
         move |frame| {
+            let (Some(area), Some(mouse)) = (area.upgrade(), mouse.upgrade()) else {
+                return;
+            };
             let reading = frame
                 .and_then(|frame| frame.history.imu)
                 .map(|(imu, _)| imu);
@@ -1036,6 +1041,45 @@ mod tests {
 
     fn reading(gyro_dps: [f32; 3], accel_g: [f32; 3]) -> Option<ImuReading> {
         Some(ImuReading { gyro_dps, accel_g })
+    }
+
+    #[test]
+    #[ignore = "requires a Wayland compositor"]
+    fn a_removed_group_releases_its_illustrations() {
+        // The Gyro page is rebuilt on every visit, so a group that keeps
+        // itself alive leaks a copy each time the page is opened.
+        gtk::gdk::set_allowed_backends("wayland");
+        adw::init().unwrap();
+        let window = gtk::Window::new();
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        window.set_child(Some(&root));
+        let group = group(AimMode::ALL[0].as_str(), &LivePreview::default(), |_| {});
+        let areas: Vec<_> = crate::ui::tests::descendants::<gtk::DrawingArea>(group.upcast_ref())
+            .iter()
+            .map(|area| area.downgrade())
+            .collect();
+        assert_eq!(areas.len(), 2);
+        root.append(&group);
+        window.present();
+        let main = gtk::glib::MainContext::default();
+        let deadline = Instant::now() + std::time::Duration::from_secs(3);
+        while !group.is_mapped() {
+            assert!(Instant::now() < deadline, "group was not mapped");
+            main.iteration(false);
+        }
+        root.remove(&group);
+        drop(group);
+        // Widgets can hold references briefly while pending frames finish.
+        let deadline = Instant::now() + std::time::Duration::from_secs(2);
+        while areas.iter().any(|area| area.upgrade().is_some()) {
+            assert!(
+                Instant::now() < deadline,
+                "the removed group kept its illustrations alive"
+            );
+            main.iteration(false);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        window.close();
     }
 
     #[test]
