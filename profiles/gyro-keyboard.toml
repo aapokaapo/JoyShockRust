@@ -18,6 +18,9 @@ down = "KEY_S"
 right = "KEY_D"
 outer = { key = "KEY_LEFTSHIFT", threshold = 0.8, release = 0.7 }
 
+[keyboard.button_output]
+cross = "keyboard"
+
 [[keyboard.bindings]]
 button = "cross"
 tap = "KEY_SPACE"

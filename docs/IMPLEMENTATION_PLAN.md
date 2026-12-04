@@ -102,8 +102,8 @@ Digital and analog gyro activation, base remaps, a single active hold
 layer, radial stick curves and calibrated Flick Stick are implemented.
 Keyboard and mouse gesture deadlines run in the readiness loop, including
 when hidraw is idle. The editor can assign one output family per physical
-button, suppressing passthrough for explicit keyboard or mouse routes.
-Existing TOML profiles keep their previous routing until edited. The user
+button, suppressing passthrough for its keyboard or mouse route. Loading
+adds a route to older profiles that bind a button without one. The user
 verified early gyro activation, remaps, layers and stick curves. Current
 output isolation and Flick Stick tuning remain physical acceptance items.
 [Remap layer acceptance](TESTING_AND_PERFORMANCE.md#remap-layer-acceptance) · [Keyboard and mouse acceptance](TESTING_AND_PERFORMANCE.md#keyboard-and-mouse-profile-acceptance)

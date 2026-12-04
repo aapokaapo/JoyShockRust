@@ -342,7 +342,7 @@ pub fn append(
             if mode == OutputMode::Mouse {
                 stage_group.add(&controller::mouse_action_row("Action", current, changed));
             } else {
-                let mouse = if mode == OutputMode::Legacy {
+                let mouse = if mode == OutputMode::Keyboard {
                     controller::MOUSE_BUTTONS
                 } else {
                     &[]

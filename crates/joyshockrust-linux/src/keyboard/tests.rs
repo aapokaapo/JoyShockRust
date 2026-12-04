@@ -7,11 +7,14 @@ use super::*;
 
 use joyshockrust_mapping::keyboard::TAP_KEY_TIME;
 
+/// Profiles in these tests leave button routes implicit, as profiles on disk
+/// did before routes were required. Loading migrates them the same way.
 fn config(bindings: &str) -> Config {
-    crate::profile::parse(&format!("version = 1\n{bindings}"))
+    let source = format!("version = 1\n{bindings}");
+    let source = joyshockrust_config::migrate::migrate(&source)
         .unwrap()
-        .keyboard
-        .unwrap()
+        .map_or(source, |migrated| migrated.text);
+    crate::profile::parse(&source).unwrap().keyboard.unwrap()
 }
 
 fn input(controls: Controls) -> Input {
@@ -946,16 +949,18 @@ fn keyboard_sticks_validate_zone_limits_and_duplicate_sides() {
 #[test]
 fn keyboard_profiles_reject_unknown_keys_and_duplicate_inputs() {
     let binding = "[[keyboard.bindings]]\nbutton = 'cross'\nhold = 'KEY_A'\n";
+    let route = "[keyboard.button_output]\ncross = 'keyboard'\n";
     for invalid in [
         binding.replace("KEY_A", "BTN_SOUTH"),
         binding.replace("KEY_A", "KEY_DOES_NOT_EXIST"),
         binding.replace("cross", "unknown"),
         format!("{binding}{binding}"),
     ] {
-        assert!(crate::profile::parse(&format!("version = 1\n{invalid}")).is_err());
+        assert!(crate::profile::parse(&format!("version = 1\n{route}{invalid}")).is_err());
     }
+    assert!(crate::profile::parse(&format!("version = 1\n{binding}")).is_err());
     let profile = crate::profile::parse(&format!(
-        "version = 1\n[bridge]\nvirtual_gamepad = false\n{binding}"
+        "version = 1\n[bridge]\nvirtual_gamepad = false\n{route}{binding}"
     ))
     .unwrap();
     assert!(!profile.bridge.unwrap().startup().virtual_gamepad);

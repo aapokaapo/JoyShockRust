@@ -145,7 +145,6 @@ pub enum OutputMode {
     Gamepad,
     Keyboard,
     Mouse,
-    Legacy,
 }
 
 impl OutputMode {
@@ -154,26 +153,24 @@ impl OutputMode {
             Self::Gamepad => "gamepad",
             Self::Keyboard => "keyboard",
             Self::Mouse => "mouse",
-            Self::Legacy => "legacy",
         }
     }
 
-    pub fn matches_key(self, key: &str) -> bool {
-        match self {
-            Self::Keyboard => key.starts_with("KEY_"),
-            Self::Mouse => key.starts_with("BTN_"),
-            _ => true,
-        }
-    }
-
+    /// Keyboard routes also send mouse buttons and scrolling. Mouse routes
+    /// send only those.
     fn matches_action(self, action: &Item) -> bool {
-        self != Self::Gamepad
-            && (action.as_str().is_some_and(|key| self.matches_key(key))
-                || action.as_array().is_some_and(|keys| {
-                    keys.iter()
-                        .all(|key| key.as_str().is_some_and(|key| self.matches_key(key)))
-                })
-                || (self == Self::Mouse && action.get("scroll").is_some()))
+        let mouse_button = |key: &Value| key.as_str().is_some_and(|key| key.starts_with("BTN_"));
+        match self {
+            Self::Gamepad => false,
+            Self::Keyboard => true,
+            Self::Mouse => {
+                action.as_value().is_some_and(mouse_button)
+                    || action
+                        .as_array()
+                        .is_some_and(|keys| keys.iter().all(mouse_button))
+                    || action.get("scroll").is_some()
+            }
+        }
     }
 }
 
@@ -208,7 +205,7 @@ pub fn output_mode(doc: &DocumentMut, id: &str) -> Result<OutputMode, &'static s
                 .any(|binding| belongs_to_button(binding, id))
         }) =>
         {
-            Ok(OutputMode::Legacy)
+            Err("Add a button_output route for this input in Advanced TOML.")
         }
         None => Ok(OutputMode::Gamepad),
     }
@@ -220,9 +217,6 @@ pub fn set_output_mode(
     mode: OutputMode,
 ) -> Result<(), &'static str> {
     output_mode(doc, id)?;
-    if mode == OutputMode::Legacy {
-        return Ok(());
-    }
     if mode != OutputMode::Gamepad {
         set_gamepad(doc, id, None)?;
         if let Some(trigger) = doc
@@ -446,7 +440,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn legacy_trigger_matching_keeps_the_editor_lookup_contract() {
+    fn numeric_trigger_matching_keeps_the_editor_lookup_contract() {
         assert!(!matching_triggers("l2", "l2:0.45:0.35"));
         assert!(matching_triggers("l2:0.450:0.35", "l2:0.45:0.350"));
         assert!(!matching_triggers("r2:partial", "l2:partial"));

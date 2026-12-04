@@ -282,13 +282,17 @@ To override the settings at startup for a single run, use `--usb`, `--bluetooth`
 
 ### Keyboard and mouse profiles
 
-The editor stores exclusive physical-button routes in
-`[keyboard.button_output]`. For example, `cross = "keyboard"` keeps
-physical Cross out of virtual gamepad passthrough and allows keyboard
-gestures for that source. Use `"mouse"` for mouse actions. Assign the
-gesture separately in `[[keyboard.bindings]]`. Existing profiles without
-this setting retain their original passthrough behavior. For L2 or R2,
-an exclusive route also suppresses the analog gamepad axis.
+Every physical button, D-pad direction or trigger with a binding in
+`[[keyboard.bindings]]` needs a route in `[keyboard.button_output]`.
+A route is exclusive. For example, `cross = "keyboard"` keeps physical
+Cross out of virtual gamepad passthrough and allows keyboard gestures
+for that source, which may also send mouse buttons or scroll. Use
+`"mouse"` for a source that sends only mouse buttons and scrolling. For
+L2 or R2, the route also suppresses the analog gamepad axis. Touch
+regions and chords need no route. When the bridge or editor loads an
+older profile without routes, it adds `"keyboard"` for each bound source
+that sends a keyboard key and `"mouse"` for the rest, and saves the
+file.
 
 The [gyro and keyboard example](profiles/gyro-keyboard.toml) enables gyro
 mouse and Flick Stick, maps the left stick to WASD, and assigns three gestures

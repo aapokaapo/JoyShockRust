@@ -553,9 +553,10 @@ loads carry path metadata and the TOML bytes. The bridge still accepts
 legacy name-only and name-free loads. Rejections preserve the current
 profile identity, and unloading clears it.
 
-The Buttons editor stores exclusive keyboard or mouse routing in
-`keyboard.button_output`. Older profiles retain their original routing
-until an output type is selected for a physical button. A claimed source
+Each physical source with keyboard or mouse bindings has an exclusive
+route in `keyboard.button_output`. A keyboard route may also send mouse
+buttons and scrolling. Loading migrates older profiles without routes, so
+a bound button no longer reaches the virtual gamepad as well. A claimed source
 is filtered before virtual gamepad remapping so another source can still
 send the same virtual target. Trigger claims cover both the digital button
 and the analog axis. D-pad claims preserve any remaining component of a

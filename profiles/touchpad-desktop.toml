@@ -3,6 +3,9 @@ version = 1
 [keyboard]
 grab_touchpad = true
 
+[keyboard.button_output]
+touchpad = "mouse"
+
 [keyboard.touch_pointer]
 sensitivity_x = 0.5
 sensitivity_y = 0.5

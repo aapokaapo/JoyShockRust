@@ -3,10 +3,13 @@
 //! The profile parser accepts only the current spelling. Profiles read from
 //! disk pass through [`migrate`] first, and the bridge and editor write the
 //! result back, so each older spelling is converted once and in one place.
-//! Only rewrites that keep the profile's behaviour exactly are made here.
+//! The rewrites keep the profile's behaviour, with one exception: a physical
+//! button with keyboard or mouse bindings gets an explicit
+//! `[keyboard.button_output]` route, which keeps it out of the virtual
+//! gamepad.
 
 use joyshockrust_core::DEFAULT_TRIGGER_THRESHOLDS;
-use toml_edit::{DocumentMut, Item, TableLike, Value};
+use toml_edit::{DocumentMut, Item, Table, TableLike, Value};
 
 use crate::profile::keys;
 
@@ -29,6 +32,7 @@ pub fn migrate(source: &str) -> Result<Option<Migrated>, toml_edit::TomlError> {
         trigger_travel(&mut doc, side, &mut changes);
         trigger_bindings(&mut doc, side, &mut changes);
     }
+    button_outputs(&mut doc, &mut changes);
     Ok((!changes.is_empty()).then(|| Migrated {
         text: doc.to_string(),
         changes,
@@ -242,6 +246,87 @@ fn trigger_bindings(doc: &mut DocumentMut, side: &str, changes: &mut Vec<String>
     }
 }
 
+/// Whether any action of an input sends a keyboard key.
+fn sends_keyboard_key(action: &Value) -> bool {
+    let is_mouse_button = |name: &str| {
+        name.parse::<evdev::KeyCode>()
+            .is_ok_and(crate::linux_keys::is_mouse_button)
+    };
+    match action {
+        Value::String(key) => !is_mouse_button(key.value()),
+        Value::Array(keys) => keys
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|key| !is_mouse_button(key)),
+        _ => false,
+    }
+}
+
+/// Every physical button, D-pad direction or trigger with keyboard or mouse
+/// bindings gets an explicit route: `keyboard` when any binding sends a
+/// keyboard key, otherwise `mouse`, which covers mouse buttons and
+/// scrolling. Touch regions and chords keep no route.
+fn button_outputs(doc: &mut DocumentMut, changes: &mut Vec<String>) {
+    let Some(keyboard) = doc.get_mut("keyboard").and_then(Item::as_table_like_mut) else {
+        return;
+    };
+    let mut found: Vec<(String, bool)> = Vec::new();
+    let mut visit = |binding: &dyn TableLike| {
+        let Some(input) = binding
+            .get("button")
+            .or_else(|| binding.get("trigger"))
+            .and_then(Item::as_str)
+        else {
+            return;
+        };
+        if input.starts_with("touch:") || input.starts_with("click:") {
+            return;
+        }
+        let physical = input.split(':').next().unwrap_or(input).to_owned();
+        let index = match found.iter().position(|(name, _)| *name == physical) {
+            Some(index) => index,
+            None => {
+                found.push((physical, false));
+                found.len() - 1
+            }
+        };
+        found[index].1 |= ["tap", "hold", "double_tap"].into_iter().any(|gesture| {
+            binding
+                .get(gesture)
+                .and_then(Item::as_value)
+                .is_some_and(sends_keyboard_key)
+        });
+    };
+    match keyboard.get("bindings") {
+        Some(Item::ArrayOfTables(tables)) => tables.iter().for_each(|table| visit(table)),
+        Some(Item::Value(Value::Array(array))) => array
+            .iter()
+            .filter_map(Value::as_inline_table)
+            .for_each(|table| visit(table)),
+        _ => {}
+    }
+    if found.is_empty() {
+        return;
+    }
+    let Some(routes) = keyboard
+        .entry("button_output")
+        .or_insert_with(|| Item::Table(Table::new()))
+        .as_table_like_mut()
+    else {
+        return;
+    };
+    for (physical, keyboard) in found {
+        if routes.contains_key(&physical) {
+            continue;
+        }
+        let route = if keyboard { "keyboard" } else { "mouse" };
+        routes.insert(&physical, toml_edit::value(route));
+        changes.push(format!(
+            "keyboard.button_output.{physical} is now \"{route}\""
+        ));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,7 +403,7 @@ mod tests {
             [[keyboard.bindings]]\ntrigger = \"r2:0.9:0.8\"\nhold = \"KEY_C\"\n\
             [[keyboard.bindings]]\ntrigger = \"l2:0.35:0.25\"\nhold = \"KEY_D\"\n";
         let (text, count) = migrated(source);
-        assert_eq!(count, 3);
+        assert_eq!(count, 5);
         assert!(text.contains("trigger = \"l2:full\""));
         assert!(text.contains("trigger = \"l2:partial\""));
         assert!(text.contains("trigger = \"r2:full\""));
@@ -329,6 +414,7 @@ mod tests {
     fn partial_form_keeps_thresholds_when_keep_partial_differs() {
         let source = "version = 1\n\
             [keyboard.keep_partial]\nl2 = true\n\
+            [keyboard.button_output]\nl2 = \"keyboard\"\n\
             [[keyboard.bindings]]\ntrigger = \"l2:0.45:0.35:0.95:0.85\"\nhold = \"KEY_B\"\n";
         assert_eq!(migrate(source).unwrap(), None);
     }
@@ -339,5 +425,32 @@ mod tests {
             "version = 1\n[keyboard]\nbindings = [{ trigger = \"r2:0.95:0.85\", hold = \"KEY_A\" }]\n",
         );
         assert!(text.contains("trigger = \"r2:full\""));
+    }
+
+    #[test]
+    fn bound_buttons_get_an_explicit_route() {
+        let source = "version = 1\n\
+            [[keyboard.bindings]]\nbutton = \"cross\"\ntap = \"KEY_SPACE\"\n\
+            [[keyboard.bindings]]\nbutton = \"r1\"\ntap = [\"KEY_LEFTSHIFT\", \"BTN_LEFT\"]\n\
+            [[keyboard.bindings]]\ntrigger = \"r2:0.6:0.4\"\nhold = \"BTN_LEFT\"\n\
+            [[keyboard.bindings]]\nbutton = \"square\"\nhold = { scroll = \"up\" }\n\
+            [[keyboard.bindings]]\nbutton = \"circle\"\ntap = \"KEY_E\"\n\
+            [[keyboard.bindings]]\nchord = [\"l1\", \"r1\"]\ntap = \"KEY_Q\"\n\
+            [keyboard.button_output]\ncircle = \"keyboard\"\n";
+        let (text, changes) = migrated(source);
+        assert_eq!(changes, 4);
+        let doc: DocumentMut = text.parse().unwrap();
+        let routes = &doc["keyboard"]["button_output"];
+        for (button, route) in [
+            ("cross", "keyboard"),
+            ("r1", "keyboard"),
+            ("r2", "mouse"),
+            ("square", "mouse"),
+            ("circle", "keyboard"),
+        ] {
+            assert_eq!(routes[button].as_str(), Some(route), "{button}");
+        }
+        assert!(routes.get("l1").is_none());
+        assert_eq!(migrate(&text).unwrap(), None);
     }
 }
