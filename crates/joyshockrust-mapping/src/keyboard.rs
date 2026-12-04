@@ -102,8 +102,21 @@ pub struct Settings {
 #[cfg_attr(feature = "profile", derive(serde::Deserialize))]
 #[cfg_attr(feature = "profile", serde(rename_all = "lowercase"))]
 enum ButtonOutput {
+    /// Keyboard keys, which may be combined with mouse buttons and scrolling.
     Keyboard,
+    /// Mouse buttons and scrolling only.
     Mouse,
+}
+
+impl ButtonOutput {
+    fn allows(self, action: &Action) -> bool {
+        match (self, action) {
+            (Self::Keyboard, _) | (Self::Mouse, Action::Scroll(_)) => true,
+            (Self::Mouse, Action::Keys(keys)) => {
+                keys.iter().all(|key| key.kind == KeyKind::MouseButton)
+            }
+        }
+    }
 }
 
 #[derive(Default, PartialEq)]
@@ -478,17 +491,15 @@ impl Settings {
                 BindingSource::Single(
                     Source::Button(_) | Source::Direction(_) | Source::Trigger(_)
                 ) | BindingSource::PartialTrigger { .. }
-            ) && let Some(output) = self.button_output.get(physical)
-                && binding.actions().any(|action| match action {
-                    Action::Keys(keys) => keys.iter().any(|&key| {
-                        (key.kind == KeyKind::MouseButton) != (*output == ButtonOutput::Mouse)
-                    }),
-                    Action::Scroll(_) => *output != ButtonOutput::Mouse,
-                })
-            {
-                return Err(format!(
-                    "keyboard binding for {name} conflicts with button_output for {physical}"
-                ));
+            ) {
+                let output = self.button_output.get(physical).ok_or_else(|| {
+                    format!("keyboard binding for {name} requires button_output for {physical}")
+                })?;
+                if binding.actions().any(|action| !output.allows(action)) {
+                    return Err(format!(
+                        "keyboard binding for {name} conflicts with button_output for {physical}"
+                    ));
+                }
             }
             if raw.scroll_repeat_ms.is_some() && !matches!(binding.hold, Some(Action::Scroll(_))) {
                 return Err(format!(

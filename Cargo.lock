@@ -749,6 +749,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "joyshockrust-bridge"
+version = "0.1.0"
+dependencies = [
+ "joyshockrust-config",
+ "joyshockrust-core",
+ "joyshockrust-input",
+ "joyshockrust-ipc",
+ "joyshockrust-mapping",
+ "joyshockrust-motion",
+]
+
+[[package]]
 name = "joyshockrust-config"
 version = "0.1.0"
 dependencies = [
@@ -807,6 +819,7 @@ version = "0.1.0"
 dependencies = [
  "allocation-counter",
  "evdev",
+ "joyshockrust-bridge",
  "joyshockrust-config",
  "joyshockrust-core",
  "joyshockrust-input",

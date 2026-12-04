@@ -10,6 +10,8 @@ use joyshockrust_input::{DeviceModel, Transport, parse_report};
 fn equal_trigger_thresholds_are_duplicates_and_profile_precision_is_preserved() {
     let aliases = r#"
 version = 1
+[keyboard.button_output]
+l2 = "keyboard"
 [[keyboard.bindings]]
 trigger = "l2"
 hold = "KEY_Q"
@@ -328,10 +330,7 @@ fn l2_profile_disables_gyro_only_while_digital_trigger_is_held() {
 
 #[test]
 fn shipped_profile_resolves_sticks_gyro_and_independent_layers() {
-    let profile = parse(include_str!(
-        "../../../../profiles/dualsense-edge.example.toml"
-    ))
-    .unwrap();
+    let profile = parse(include_str!("../../../../profiles/dualsense-edge.toml")).unwrap();
     assert!(matches!(
         profile.gyro.unwrap().binding,
         Binding::Hold(DigitalInput::Button(Button::LeftTrigger))

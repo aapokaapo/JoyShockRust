@@ -1,7 +1,7 @@
 use crate::{
-    Emulation, SessionDevice, adaptive_trigger, benchmark, controller_config, diagnostics,
-    discovery, game_calibration, gamepad, gyro_calibration, gyro_gate, gyro_mouse, haptics, hidraw,
-    launch, profile, reload, serve_session, status,
+    Emulation, SessionDevice, adaptive_trigger, benchmark, calibration, controller_config,
+    diagnostics, discovery, gamepad, gyro_gate, gyro_mouse, haptics, hidraw, launch, profile,
+    reload, serve_session, status,
 };
 
 pub(super) fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
@@ -91,11 +91,11 @@ pub(super) fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>
         return Ok(ExitCode::SUCCESS);
     }
     if args.next_if(|arg| arg == "--gyro-calibration").is_some() {
-        gyro_calibration::run(args)?;
+        calibration::gyro::run(args)?;
         return Ok(ExitCode::SUCCESS);
     }
     if args.next_if(|arg| arg == "--calibrate-game").is_some() {
-        game_calibration::run(args)?;
+        calibration::game::run(args)?;
         return Ok(ExitCode::SUCCESS);
     }
     while let Some(arg) = args.next() {
@@ -738,7 +738,7 @@ pub(super) fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>
                             };
                             emulation = next;
                             bridge.virtual_gamepad = gamepad;
-                            emulation.publish(status, gamepad);
+                            crate::publish_emulation(emulation, status, gamepad);
                             None
                         }
                         Some(reload::Update::OutputsPaused(paused)) => {

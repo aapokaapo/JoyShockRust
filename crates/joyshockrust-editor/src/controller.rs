@@ -351,7 +351,7 @@ fn name(id: &str) -> &str {
 fn mapped(doc: &DocumentMut, id: &str) -> bool {
     matches!(
         bindings::output_mode(doc, id),
-        Ok(OutputMode::Keyboard | OutputMode::Mouse | OutputMode::Legacy)
+        Ok(OutputMode::Keyboard | OutputMode::Mouse)
     ) || matches!(bindings::gamepad_target(doc, id), Ok(Some(_)))
 }
 
@@ -546,16 +546,12 @@ fn show_bindings(
         (OutputMode::Gamepad, "Virtual gamepad"),
         (OutputMode::Keyboard, "Keyboard"),
         (OutputMode::Mouse, "Mouse"),
-        (OutputMode::Legacy, "Existing bindings"),
     ];
     let mode_row = required_dropdown(
         "Output type",
         mode.key(),
         choices
             .into_iter()
-            .filter(|&(mode_option, _)| {
-                mode_option != OutputMode::Legacy || mode == OutputMode::Legacy
-            })
             .map(|(mode, name)| (mode.key().into(), name.into())),
         {
             let ctx = ctx.clone();
@@ -567,9 +563,6 @@ fn show_bindings(
                     .find(|(mode, _)| mode.key() == key)
                     .unwrap()
                     .0;
-                if mode == OutputMode::Legacy {
-                    return;
-                }
                 if ctx.edit(|doc| bindings::set_output_mode(doc, selected, mode))
                     && let (Some(inspector), Some(button)) = (inspector.upgrade(), button.upgrade())
                 {
@@ -591,13 +584,6 @@ fn show_bindings(
                 show_bindings(&host, &editor, selected, &button);
             }
         });
-        return;
-    }
-    if mode == OutputMode::Legacy {
-        group.add(&message_row(
-            "Existing profile binding",
-            "Choose an output type to edit this input.",
-        ));
         return;
     }
     if mode == OutputMode::Gamepad {
@@ -645,7 +631,7 @@ pub(crate) fn keyboard_rows(
 ) -> Vec<adw::PreferencesRow> {
     gesture_rows(
         bindings::keyboard_binding(doc, input),
-        OutputMode::Legacy,
+        OutputMode::Keyboard,
         changed,
     )
 }
@@ -673,7 +659,7 @@ fn gesture_rows(
             if mode == OutputMode::Mouse {
                 mouse_action_row(gesture.label(), value, edit).upcast()
             } else {
-                let mouse = if mode == OutputMode::Legacy {
+                let mouse = if mode == OutputMode::Keyboard {
                     MOUSE_BUTTONS
                 } else {
                     &[]

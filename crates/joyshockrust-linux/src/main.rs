@@ -1,143 +1,45 @@
-#[cfg(target_os = "linux")]
 mod adaptive_trigger;
-#[cfg(target_os = "linux")]
 mod benchmark;
-#[cfg(target_os = "linux")]
+mod calibration;
 mod cli;
-#[cfg(target_os = "linux")]
 mod controller_config;
-#[cfg(target_os = "linux")]
 mod diagnostics;
-#[cfg(target_os = "linux")]
 mod discovery;
-#[cfg(target_os = "linux")]
-mod game_calibration;
-#[cfg(target_os = "linux")]
 mod gamepad;
-#[cfg(target_os = "linux")]
-mod gyro_calibration;
-#[cfg(target_os = "linux")]
 mod gyro_mouse;
-#[cfg(target_os = "linux")]
 mod haptics;
-#[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
 mod hidraw;
-#[cfg(target_os = "linux")]
 mod inventory;
-#[cfg(target_os = "linux")]
 mod keyboard;
-#[cfg(target_os = "linux")]
 mod launch;
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod live_uinput_test;
-#[cfg(target_os = "linux")]
 mod preview_updates;
-#[cfg(target_os = "linux")]
 mod profile;
-#[cfg(target_os = "linux")]
 mod reload;
-#[cfg(target_os = "linux")]
 mod rumble;
-#[cfg(target_os = "linux")]
 mod status;
-#[cfg(target_os = "linux")]
 mod status_updates;
-#[cfg(target_os = "linux")]
 mod systemd;
-#[cfg(target_os = "linux")]
 mod touchpad;
-#[cfg(target_os = "linux")]
-mod trigger_travel;
-
-#[cfg(target_os = "linux")]
 use hidraw::Identity;
-#[cfg(target_os = "linux")]
 use joyshockrust_input::Transport;
-#[cfg(target_os = "linux")]
 use joyshockrust_mapping::gyro_gate;
-#[cfg(target_os = "linux")]
 use std::ops::ControlFlow;
-
-#[cfg(target_os = "linux")]
 fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     cli::run()
 }
+use joyshockrust_bridge::{emulation::Emulation, trigger_travel};
 
-#[cfg(target_os = "linux")]
-#[derive(Clone, Copy)]
-struct Emulation {
-    master: bool,
-    gyro_override: Option<bool>,
-}
-
-#[cfg(target_os = "linux")]
-impl Default for Emulation {
-    fn default() -> Self {
-        Self {
-            master: true,
-            gyro_override: None,
-        }
+fn publish_emulation(emulation: Emulation, status: Option<&status::StatusSocket>, gamepad: bool) {
+    if let Some(status) = status {
+        status.set_gamepad_enabled(gamepad);
+        status.set_gyro_override(emulation.gyro_override);
+        status.set_emulation_master(emulation.master);
     }
 }
 
-#[cfg(target_os = "linux")]
-impl Emulation {
-    fn gamepad(self, selected: bool) -> bool {
-        self.master && selected
-    }
-
-    fn gyro(self, configured: Option<gyro_mouse::Options>) -> Option<gyro_mouse::Options> {
-        if !self.master {
-            return None;
-        }
-        match self.gyro_override {
-            Some(true) => Some(configured.unwrap_or_default()),
-            Some(false) => None,
-            None => configured,
-        }
-    }
-
-    fn changed(
-        self,
-        target: reload::OutputTarget,
-        enabled: bool,
-        gamepad: bool,
-    ) -> Option<(Self, bool)> {
-        use reload::OutputTarget;
-        if !self.master && target != OutputTarget::Master {
-            return None;
-        }
-        let (gamepad, gyro_override) = match target {
-            OutputTarget::Gamepad => (enabled, self.gyro_override),
-            OutputTarget::GyroMouse => (gamepad, Some(enabled)),
-            OutputTarget::Both => (enabled, Some(enabled)),
-            OutputTarget::Master => (gamepad, self.gyro_override),
-        };
-        let master = if target == OutputTarget::Master {
-            enabled
-        } else {
-            self.master
-        };
-        Some((
-            Self {
-                master,
-                gyro_override,
-            },
-            gamepad,
-        ))
-    }
-
-    fn publish(self, status: Option<&status::StatusSocket>, gamepad: bool) {
-        if let Some(status) = status {
-            status.set_gamepad_enabled(gamepad);
-            status.set_gyro_override(self.gyro_override);
-            status.set_emulation_master(self.master);
-        }
-    }
-}
-
-#[cfg(target_os = "linux")]
 fn open_mouse(
     input: &std::fs::File,
     transport: Transport,
@@ -157,15 +59,11 @@ fn open_mouse(
     }
     Ok(Some(mouse))
 }
-
-#[cfg(target_os = "linux")]
 struct OpenGamepad {
     device: evdev::uinput::VirtualDevice,
     rumble: Option<rumble::Rumble>,
     feedback: Option<std::os::fd::OwnedFd>,
 }
-
-#[cfg(target_os = "linux")]
 fn open_gamepad(
     input: &std::fs::File,
     bridge: profile::BridgeOptions,
@@ -195,8 +93,6 @@ fn open_gamepad(
         feedback,
     })
 }
-
-#[cfg(target_os = "linux")]
 struct SessionDevice<'a> {
     identity: Identity,
     filter: discovery::ControllerFilter,
@@ -205,8 +101,6 @@ struct SessionDevice<'a> {
     outputs_paused: Option<&'a std::cell::Cell<bool>>,
     emulation: &'a mut Emulation,
 }
-
-#[cfg(target_os = "linux")]
 fn serve_session(
     input: &mut std::fs::File,
     runtime: &mut profile::RuntimeOptions,
@@ -261,7 +155,7 @@ fn serve_session(
             || {
                 let factory = hidraw::read_factory_calibration(input, identity.transport).ok();
                 let bias = factory
-                    .and_then(|_| gyro_calibration::load(input))
+                    .and_then(|_| calibration::gyro::load(input))
                     .unwrap_or_default();
                 (factory, bias)
             },
@@ -413,7 +307,7 @@ fn serve_session(
                             bridge.virtual_gamepad = gamepad_selection;
                             *emulation = next_emulation;
                             active_gyro = next_gyro;
-                            emulation.publish(status, gamepad_selection);
+                            publish_emulation(*emulation, status, gamepad_selection);
                             if let Some(status) = status {
                                 status.set_gamepad_device(output.as_mut());
                             }
@@ -559,7 +453,7 @@ fn serve_session(
                 keyboard_deadline.set(keyboard.publish(report, now)?);
             }
             let gamepad_batch = if let Some(output) = &mut output {
-                let controls = map_gamepad_controls(
+                let controls = joyshockrust_bridge::gamepad::controls(
                     runtime,
                     active_gyro,
                     &report,
@@ -602,7 +496,7 @@ fn serve_session(
         },
     );
     if let Some(measurement) = measurement {
-        measurement.finish_resources(resource_start);
+        benchmark::finish_resources(measurement, resource_start);
     }
     let release_gamepad = if let Some(output) = &mut output {
         state
@@ -651,64 +545,19 @@ fn serve_session(
     }
     result.map(|_| None)
 }
-
-#[cfg(target_os = "linux")]
-fn map_gamepad_controls(
-    runtime: &profile::RuntimeOptions,
-    active_gyro: Option<gyro_mouse::Options>,
-    report: &joyshockrust_input::InputReport,
-    layer_state: &mut gamepad::RemapState,
-    touch_click: &mut touchpad::ClickState,
-) -> joyshockrust_core::Controls {
-    gamepad::GamepadMapping {
-        stick_curve: runtime.stick_curve,
-        flick_stick: active_gyro
-            .filter(|options| options.flick_stick.is_some())
-            .map(|options| options.flick_stick_side),
-        suppressed: runtime
-            .keyboard
-            .as_ref()
-            .map_or_else(Default::default, |keyboard| keyboard.gamepad_mask.buttons),
-        touchpad: runtime.touchpad.as_ref(),
-        trigger_stages: runtime.trigger_stages,
-        trigger_full_travel: runtime.trigger_full_travel,
-        trigger_analog_routes: runtime.trigger_analog_routes,
-        remaps: &runtime.remaps,
-    }
-    .apply(
-        report.controls,
-        report.touch_contacts,
-        layer_state,
-        touch_click,
-    )
-}
-
-#[cfg(not(target_os = "linux"))]
-fn main() {
-    eprintln!("joyshockrust-linux requires Linux hidraw and uinput");
-    std::process::exit(1);
-}
-
-#[cfg(target_os = "linux")]
 enum SessionEvent<'a> {
     Report(joyshockrust_input::InputReport),
     Feedback,
     Reload(reload::Request<'a>),
     KeyboardDeadline(std::time::Instant),
 }
-
-#[cfg(target_os = "linux")]
 const REPORT_BATCH_LIMIT: u64 = 32;
-
-#[cfg(target_os = "linux")]
 #[derive(Default)]
 struct ReportTimers<'a> {
     measurement: Option<&'a mut benchmark::Benchmark>,
     stop_at: Option<std::time::Instant>,
     keyboard: Option<&'a std::cell::Cell<Option<std::time::Instant>>>,
 }
-
-#[cfg(target_os = "linux")]
 fn forward_reports<'a>(
     input: &mut std::fs::File,
     identity: Identity,
@@ -847,7 +696,7 @@ fn forward_reports<'a>(
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use std::{
         fs::File,
@@ -961,7 +810,7 @@ mod tests {
                     let super::SessionEvent::Report(report) = event else {
                         unreachable!()
                     };
-                    let controls = super::map_gamepad_controls(
+                    let controls = joyshockrust_bridge::gamepad::controls(
                         &profile,
                         profile.gyro,
                         &report,
@@ -1011,7 +860,7 @@ hold = "BTN_LEFT"
         let report =
             joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                 .unwrap();
-        let controls = super::map_gamepad_controls(
+        let controls = joyshockrust_bridge::gamepad::controls(
             &runtime,
             runtime.gyro,
             &report,
@@ -1080,7 +929,7 @@ touch = "dpad-down"
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            let controls = super::map_gamepad_controls(
+            let controls = joyshockrust_bridge::gamepad::controls(
                 &runtime,
                 runtime.gyro,
                 &report,
@@ -1136,8 +985,13 @@ keep_partial = true
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            let mapped =
-                super::map_gamepad_controls(&runtime, None, &report, &mut layers, &mut click);
+            let mapped = joyshockrust_bridge::gamepad::controls(
+                &runtime,
+                None,
+                &report,
+                &mut layers,
+                &mut click,
+            );
             assert_eq!(mapped.buttons.contains(Button::South), cross);
             assert!(!mapped.buttons.contains(Button::RightTrigger));
             assert_eq!(mapped.right_trigger, report.controls.right_trigger);
@@ -1175,8 +1029,13 @@ keep_partial = true
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            let mapped =
-                super::map_gamepad_controls(&runtime, None, &report, &mut layers, &mut click);
+            let mapped = joyshockrust_bridge::gamepad::controls(
+                &runtime,
+                None,
+                &report,
+                &mut layers,
+                &mut click,
+            );
             assert!((mapped.left_trigger - expected).abs() < 0.0001);
             assert_eq!(mapped.right_trigger, report.controls.right_trigger);
             assert_eq!(
@@ -1205,7 +1064,7 @@ keep_partial = true
             let report =
                 joyshockrust_input::parse_report(USB_EDGE.model, USB_EDGE.transport, &frame, None)
                     .unwrap();
-            super::map_gamepad_controls(runtime, None, &report, &mut layers, &mut click)
+            joyshockrust_bridge::gamepad::controls(runtime, None, &report, &mut layers, &mut click)
         };
 
         let analog = profile("r2", "").unwrap();
@@ -1257,7 +1116,7 @@ keep_partial = true
             let runtime =
                 super::profile::parse(&format!("version = 1\n[gyro]\nflick_stick = 1.0\n{side}"))
                     .unwrap();
-            let controls = super::map_gamepad_controls(
+            let controls = joyshockrust_bridge::gamepad::controls(
                 &runtime,
                 runtime.gyro,
                 &report,
@@ -1336,7 +1195,7 @@ keep_partial = true
         result.unwrap();
         assert!(measurement.timed_out);
         assert!(!measurement.complete());
-        measurement.finish_resources(resource_start);
+        super::benchmark::finish_resources(&mut measurement, resource_start);
         let mut report = Vec::new();
         measurement.write(USB_EDGE, false, &mut report).unwrap();
         let report = String::from_utf8(report).unwrap();

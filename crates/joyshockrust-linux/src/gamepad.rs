@@ -7,7 +7,7 @@ use evdev::{
 use joyshockrust_core::{Button, Controls};
 use joyshockrust_mapping::gamepad::{GamepadAxis, GamepadOutput, MAX_GAMEPAD_EVENTS};
 
-pub use joyshockrust_mapping::gamepad::{ButtonRemaps, GamepadMapping, OutputKind, RemapState};
+pub use joyshockrust_mapping::gamepad::{ButtonRemaps, OutputKind, RemapState};
 pub use joyshockrust_motion::stick_response::StickCurve;
 
 fn key_code(button: Button) -> Key {
@@ -395,7 +395,7 @@ mod tests {
                     thread::sleep(Duration::from_millis(25));
                 }
                 Err(err) => panic!(
-                    "could not read virtual gamepad {}: {err}. See the uinput permissions in TESTING_AND_PERFORMANCE.md",
+                    "could not read virtual gamepad {}: {err}. See the uinput permissions in docs/TESTING_AND_PERFORMANCE.md",
                     node.display()
                 ),
             }

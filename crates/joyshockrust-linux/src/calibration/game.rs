@@ -40,7 +40,7 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
                 "expected sensitivity, controller node and calibration window process ID".into(),
             );
         }
-        crate::gyro_calibration::guard_window_process(parent)?;
+        super::gyro::guard_window_process(parent)?;
         let mut stdout = io::stdout().lock();
         let counts = measure_with_stick(sensitivity, Some(Path::new(&hidraw)), |progress| {
             writeln!(stdout, "{}", progress.token())?;
@@ -277,7 +277,7 @@ fn measure_turns(counts: i32) -> Result<f64, Box<dyn Error>> {
     let mut output = gyro_mouse::open_output("JoyShockRust Game Calibration Mouse")?;
     eprintln!("Focus the game and aim at a landmark. The turn starts in 5 seconds.");
     thread::sleep(Duration::from_secs(5));
-    for delta in movement_steps(counts) {
+    for delta in joyshockrust_bridge::calibration::turn_steps(counts) {
         if delta != 0 {
             output.emit(&[InputEvent::new(
                 EventType::RELATIVE.0,
@@ -293,26 +293,4 @@ fn measure_turns(counts: i32) -> Result<f64, Box<dyn Error>> {
     let mut turns = String::new();
     input.read_line(&mut turns)?;
     Ok(turns.trim().parse()?)
-}
-
-fn movement_steps(counts: i32) -> impl Iterator<Item = i32> {
-    (1..=100).map(move |step| counts * step / 100 - counts * (step - 1) / 100)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn movement_preserves_exact_counts_for_small_and_large_turns() {
-        for counts in [1, 37, 100, 14_401, 1_000_000] {
-            let steps: Vec<_> = movement_steps(counts).collect();
-            assert_eq!(steps.iter().sum::<i32>(), counts);
-            assert!(
-                steps
-                    .iter()
-                    .all(|&delta| (0..=(counts as u32).div_ceil(100) as i32).contains(&delta))
-            );
-        }
-    }
 }

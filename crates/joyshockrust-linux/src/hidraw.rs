@@ -10,8 +10,8 @@ use std::{
 };
 
 use joyshockrust_input::{
-    DUALSENSE_USB_CALIBRATION_REPORT_ID, DUALSENSE_USB_CALIBRATION_REPORT_LEN, DeviceModel,
-    FactoryCalibration, Transport,
+    DUALSENSE_USB_CALIBRATION_REPORT_ID, DUALSENSE_USB_CALIBRATION_REPORT_LEN, FactoryCalibration,
+    Transport,
 };
 
 #[repr(C)]
@@ -144,45 +144,27 @@ pub fn read_factory_calibration(
     calibration.map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Identity {
-    pub model: DeviceModel,
-    pub transport: Transport,
+pub use joyshockrust_bridge::Identity;
+
+/// Reads a sysfs `HID_ID` such as `0003:0000054C:00000CE6`.
+pub fn identity_from_hid_id(id: &str) -> Option<Identity> {
+    let mut fields = id.split(':');
+    let bus = u16::from_str_radix(fields.next()?, 16).ok()?;
+    let vendor = u16::from_str_radix(fields.next()?, 16).ok()?;
+    let product = u16::from_str_radix(fields.next()?, 16).ok()?;
+    if fields.next().is_some() {
+        return None;
+    }
+    identity_from_ids(u32::from(bus), vendor, product)
 }
 
-impl Identity {
-    pub fn from_hid_id(id: &str) -> Option<Self> {
-        let mut fields = id.split(':');
-        let bus = u16::from_str_radix(fields.next()?, 16).ok()?;
-        let vendor = u16::from_str_radix(fields.next()?, 16).ok()?;
-        let product = u16::from_str_radix(fields.next()?, 16).ok()?;
-        if fields.next().is_some() {
-            return None;
-        }
-        Self::from_ids(u32::from(bus), vendor, product)
-    }
-
-    fn from_ids(bus: u32, vendor: u16, product: u16) -> Option<Self> {
-        let transport = match bus {
-            bus if bus == u32::from(evdev::BusType::BUS_USB.0) => Transport::Usb,
-            bus if bus == u32::from(evdev::BusType::BUS_BLUETOOTH.0) => Transport::Bluetooth,
-            _ => return None,
-        };
-        Self::from_vid_pid(vendor, product, transport)
-    }
-
-    pub fn from_vid_pid(vendor: u16, product: u16, transport: Transport) -> Option<Self> {
-        let model = DeviceModel::from_vid_pid(vendor, product);
-        (!matches!(model, DeviceModel::Other { .. })).then_some(Self { model, transport })
-    }
-
-    pub fn model_name(self) -> &'static str {
-        match self.model {
-            DeviceModel::DualSense => "DualSense",
-            DeviceModel::DualSenseEdge => "DualSense Edge",
-            DeviceModel::Other { .. } => "unknown model",
-        }
-    }
+fn identity_from_ids(bus: u32, vendor: u16, product: u16) -> Option<Identity> {
+    let transport = match bus {
+        bus if bus == u32::from(evdev::BusType::BUS_USB.0) => Transport::Usb,
+        bus if bus == u32::from(evdev::BusType::BUS_BLUETOOTH.0) => Transport::Bluetooth,
+        _ => return None,
+    };
+    Identity::from_vid_pid(vendor, product, transport)
 }
 
 pub fn identity(device: &File) -> io::Result<Option<Identity>> {
@@ -190,7 +172,7 @@ pub fn identity(device: &File) -> io::Result<Option<Identity>> {
     // SAFETY: The borrowed file keeps the descriptor alive. HIDIOCGRAWINFO
     // writes the Linux hidraw_devinfo struct to this writable, C-layout buffer.
     unsafe { hid_get_raw_info(device.as_raw_fd(), &mut info) }?;
-    Ok(Identity::from_ids(
+    Ok(identity_from_ids(
         info.bus_type,
         info.vendor as u16,
         info.product as u16,
@@ -200,6 +182,7 @@ pub fn identity(device: &File) -> io::Result<Option<Identity>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use joyshockrust_input::DeviceModel;
 
     #[test]
     fn controller_id_requires_six_hex_octets_and_normalizes_case() {
@@ -249,7 +232,7 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                Identity::from_hid_id(id),
+                identity_from_hid_id(id),
                 Some(Identity { model, transport })
             );
         }
@@ -260,7 +243,7 @@ mod tests {
             "0003:0000054C",
             "0003:0000054C:00000CE6:01",
         ] {
-            assert!(Identity::from_hid_id(id).is_none(), "{id}");
+            assert!(identity_from_hid_id(id).is_none(), "{id}");
         }
     }
 }

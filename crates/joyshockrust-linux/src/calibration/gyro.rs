@@ -13,10 +13,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use joyshockrust_input::{FactoryCalibration, ImuStream, RawImuSample, TimestampUpdate};
-use joyshockrust_motion::{
-    Calibration, ImuSample, MotionConfig, MotionEngine, StationaryCalibration,
-};
+use joyshockrust_bridge::calibration::{GyroBiasSampler, gyro_bias};
+use joyshockrust_motion::Calibration;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -67,12 +65,6 @@ pub fn remember(id: ControllerId, bias: Calibration) {
     }
 }
 
-fn validated_bias(gyro_bias_dps: [f32; 3]) -> Result<Calibration, &'static str> {
-    let bias = Calibration { gyro_bias_dps };
-    MotionEngine::new(MotionConfig::default(), bias).map_err(|_| "Invalid gyro bias.")?;
-    Ok(bias)
-}
-
 pub fn load(device: &File) -> Option<Calibration> {
     let id = hidraw::controller_id(device).ok().flatten()?;
     if let Some(bias) = session_bias(id) {
@@ -82,7 +74,7 @@ pub fn load(device: &File) -> Option<Calibration> {
         let path = bias_path(id)?;
         let contents = fs::read_to_string(path)?;
         let bias: StoredBias = toml::from_str(&contents)?;
-        Ok(validated_bias(bias.gyro_bias_dps)?)
+        Ok(gyro_bias(bias.gyro_bias_dps)?)
     })();
     match result {
         Ok(bias) => Some(bias),
@@ -155,7 +147,7 @@ pub(crate) fn save_for(id: &str, bias: [f32; 3]) -> Result<(), Box<dyn Error>> {
 }
 
 fn save(path: &Path, bias: [f32; 3]) -> Result<(), Box<dyn Error>> {
-    validated_bias(bias)?;
+    gyro_bias(bias)?;
     let text = toml::to_string(&StoredBias {
         gyro_bias_dps: bias,
     })?;
@@ -202,7 +194,7 @@ fn measure(node: &Path) -> Result<(), Box<dyn Error>> {
     let id = hidraw::controller_id(&device)?
         .ok_or("This controller has no stable identifier for calibration.")?;
     let factory = hidraw::read_factory_calibration(&device, identity.transport)?;
-    let mut sampler = Sampler::new(factory);
+    let mut sampler = GyroBiasSampler::new(factory);
     let mut measured = None;
     let haptics = Haptics::open_controller(&device, identity.transport);
     println!("ready");
@@ -245,43 +237,6 @@ fn measure(node: &Path) -> Result<(), Box<dyn Error>> {
     }
     println!("bias {id} {x} {y} {z}");
     Ok(())
-}
-
-struct Sampler {
-    input: ImuStream,
-    estimate: StationaryCalibration,
-}
-
-impl Sampler {
-    fn new(factory: FactoryCalibration) -> Self {
-        Self {
-            input: ImuStream::new(
-                factory,
-                joyshockrust_input::ticks_in_nanoseconds(MotionConfig::default().max_gap_ns) as u32,
-            )
-            .expect("valid sensor gap limit"),
-            estimate: StationaryCalibration::default(),
-        }
-    }
-
-    fn observe(&mut self, sample: RawImuSample) -> Option<Calibration> {
-        let timed = self.input.observe(sample);
-        let elapsed = match timed.timing {
-            TimestampUpdate::FirstSample => Duration::ZERO,
-            TimestampUpdate::Advanced { elapsed, .. } => elapsed,
-            TimestampUpdate::Gap { .. } => {
-                self.estimate.reset();
-                Duration::ZERO
-            }
-            TimestampUpdate::Repeated { .. } | TimestampUpdate::OutOfOrder { .. } => return None,
-        };
-        let calibrated = timed.calibrated();
-        self.estimate.observe(ImuSample {
-            timestamp_ns: elapsed.as_nanos() as u64,
-            gyro_dps: calibrated.gyro_dps,
-            accel_g: calibrated.accel_g,
-        })
-    }
 }
 
 #[cfg(test)]

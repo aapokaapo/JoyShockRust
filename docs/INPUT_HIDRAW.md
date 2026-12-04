@@ -11,7 +11,7 @@ udev and verifies the opened node with `HIDIOCGRAWINFO`. The parser accepts
 full USB input reports (`0x01`, 64 bytes) and full Bluetooth input reports
 (`0x31`, 78 bytes with CRC). Battery and touch contacts are decoded on
 both transports. Factory calibration uses the transport-specific feature
-report parser. [Input parser](crates/joyshockrust-input/src/lib.rs) · [Factory calibration](crates/joyshockrust-input/src/calibration.rs) · [hidraw adapter](crates/joyshockrust-linux/src/hidraw.rs)
+report parser. [Input parser](../crates/joyshockrust-input/src/lib.rs) · [Factory calibration](../crates/joyshockrust-input/src/calibration.rs) · [hidraw adapter](../crates/joyshockrust-linux/src/hidraw.rs)
 
 The recorded Edge USB fixture contains stationary reports. Synthetic tests
 cover active controls, Bluetooth framing and timebase behavior. The user
@@ -23,7 +23,7 @@ calibration comparisons and broader permission checks remain open.
 Use diagnostics as the desktop user to check the effective access before
 installing any additional udev rules. The repository provides separate
 active-seat rules for supported hidraw nodes and for virtual input
-creation via uinput. [Device access setup](README.md#optional-device-access-rules)
+creation via uinput. [Device access setup](../README.md#optional-device-access-rules)
 
 ## Hardware verification checklist
 - Confirm actual DualSense Edge VID/PID, USB interface selection and report formats against Linux `hid-playstation`, kernel headers, USB captures and real hardware. **Do not hard-code previously discussed report IDs/lengths without verification.**
@@ -38,7 +38,7 @@ creation via uinput. [Device access setup](README.md#optional-device-access-rule
 Pure parser takes `(device_model, transport, &[u8], optional_receive_timestamp)` and returns a validated normalized report or structured error. No I/O, no allocations per report. Parse raw units separately from calibrated physical units. Verify CRC for formats that require it.
 
 ## Timing
-Motion uses the device clock through the deterministic timebase. Device wrap, repeated or backward timestamps and gaps are explicit events. Structurally valid reports can still update controls when an IMU timestamp is rejected. Host receive time is maintained separately for gesture timing, report-rate estimates and benchmarks. [Timebase](crates/joyshockrust-input/src/timebase.rs)
+Motion uses the device clock through the deterministic timebase. Device wrap, repeated or backward timestamps and gaps are explicit events. Structurally valid reports can still update controls when an IMU timestamp is rejected. Host receive time is maintained separately for gesture timing, report-rate estimates and benchmarks. [Timebase](../crates/joyshockrust-input/src/timebase.rs)
 
 ## Security and robustness
 Validate lengths before indexing, check ranges and malformed packets, cap work per read cycle, and never trust device-reported counts without bounds. Detect hotplug and recover without stale device references.
