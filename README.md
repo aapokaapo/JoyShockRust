@@ -765,7 +765,10 @@ mappings.
   install -Dm644 dist/systemd/joyshockrust-tray.service "$config_dir/systemd/user/joyshockrust-tray.service"
   install -Dm644 dist/systemd/joyshockrust-launch.service "$config_dir/systemd/user/joyshockrust-launch.service"
   install -Dm644 dist/desktop/io.github.aapokaapo.JoyShockRust.desktop "$data_dir/applications/io.github.aapokaapo.JoyShockRust.desktop"
-  install -Dm644 crates/joyshockrust-editor/assets/dualsense.svg "$data_dir/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg"
+  install -Dm644 dist/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg "$data_dir/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg"
+  install -Dm644 dist/icons/hicolor/symbolic/apps/io.github.aapokaapo.JoyShockRust-symbolic.svg "$data_dir/icons/hicolor/symbolic/apps/io.github.aapokaapo.JoyShockRust-symbolic.svg"
+  touch "$data_dir/icons/hicolor"
+  if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -qtf "$data_dir/icons/hicolor"; fi
   systemctl --user daemon-reload
   systemctl --user restart joyshockrust.service joyshockrust-tray.service
 )
@@ -824,7 +827,10 @@ unit and desktop launcher.
   install -Dm644 dist/systemd/joyshockrust-tray.service "$config_dir/systemd/user/joyshockrust-tray.service"
   install -Dm644 dist/systemd/joyshockrust-launch.service "$config_dir/systemd/user/joyshockrust-launch.service"
   install -Dm644 dist/desktop/io.github.aapokaapo.JoyShockRust.desktop "$data_dir/applications/io.github.aapokaapo.JoyShockRust.desktop"
-  install -Dm644 crates/joyshockrust-editor/assets/dualsense.svg "$data_dir/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg"
+  install -Dm644 dist/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg "$data_dir/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg"
+  install -Dm644 dist/icons/hicolor/symbolic/apps/io.github.aapokaapo.JoyShockRust-symbolic.svg "$data_dir/icons/hicolor/symbolic/apps/io.github.aapokaapo.JoyShockRust-symbolic.svg"
+  touch "$data_dir/icons/hicolor"
+  if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -qtf "$data_dir/icons/hicolor"; fi
   systemctl --user daemon-reload
   systemctl --user restart joyshockrust-tray.service
 )
@@ -1171,7 +1177,8 @@ you used during installation.
      "$config_dir/systemd/user/joyshockrust-launch.service" \
      "$config_dir/autostart/io.github.aapokaapo.JoyShockRust.desktop" \
      "$data_dir/applications/io.github.aapokaapo.JoyShockRust.desktop" \
-     "$data_dir/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg"
+     "$data_dir/icons/hicolor/scalable/apps/io.github.aapokaapo.JoyShockRust.svg" \
+     "$data_dir/icons/hicolor/symbolic/apps/io.github.aapokaapo.JoyShockRust-symbolic.svg"
    systemctl --user daemon-reload
    ```
 

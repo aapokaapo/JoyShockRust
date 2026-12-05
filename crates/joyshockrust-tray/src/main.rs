@@ -251,6 +251,11 @@ fn label(text: impl Into<String>) -> MenuItem<Tray> {
     .into()
 }
 
+/// The symbolic variant of the app icon, installed from `dist/icons`.
+fn tray_icon_name() -> String {
+    format!("{}-symbolic", paths::DESKTOP_APP_ID)
+}
+
 impl ksni::Tray for Tray {
     const MENU_ON_ACTIVATE: bool = true;
 
@@ -261,7 +266,7 @@ impl ksni::Tray for Tray {
         "JoyShockRust".into()
     }
     fn icon_name(&self) -> String {
-        "input-gaming".into()
+        tray_icon_name()
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -836,6 +841,20 @@ mod tests {
     use ksni::Tray as _;
 
     use super::*;
+
+    #[test]
+    fn app_and_tray_icons_are_shipped_under_the_desktop_app_id() {
+        let icons =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist/icons/hicolor");
+        let app = icons.join(format!("scalable/apps/{}.svg", paths::DESKTOP_APP_ID));
+        let tray = icons.join(format!("symbolic/apps/{}.svg", tray_icon_name()));
+        for icon in [app, tray] {
+            let svg = std::fs::read_to_string(&icon).unwrap_or_else(|error| {
+                panic!("{}: {error}", icon.display());
+            });
+            assert!(svg.trim_start().starts_with("<svg"), "{}", icon.display());
+        }
+    }
 
     #[test]
     fn login_autostart_starts_the_tray_without_opening_the_editor() {

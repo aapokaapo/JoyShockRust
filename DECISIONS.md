@@ -845,6 +845,16 @@ tray unit's failure instead.
 The user installation places it in the `hicolor` fallback theme.
 [Icon Theme Specification](https://specifications.freedesktop.org/icon-theme-spec/latest/)
 
+2026-12-05. The launcher, editor window and tray use a dedicated app icon
+instead of the editor's DualSense outline. The outline drew thin
+`currentColor` strokes that render black on a transparent background
+outside the editor. `dist/icons` holds a full-color scalable icon and a
+`-symbolic` variant for the tray, both named after the desktop app ID.
+The install steps touch the user `hicolor` directory and refresh its
+icon cache, because a stale `icon-theme.cache` there hides new icons.
+[Icon Theme Specification](https://specifications.freedesktop.org/icon-theme-spec/latest/)
+· [GNOME app icon guidelines](https://developer.gnome.org/hig/guidelines/app-icons.html)
+
 The running profile editor uses the desktop entry's application ID
 so Wayland shells can associate its window with the installed icon.
 [XDG Shell application ID](https://wayland.app/protocols/xdg-shell#xdg_toplevel:request:set_app_id)
