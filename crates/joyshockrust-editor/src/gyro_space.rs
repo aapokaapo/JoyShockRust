@@ -439,9 +439,11 @@ fn level_from_gravity(accel_g: Vec3) -> Option<Orientation> {
     Some(Orientation::from_axis_angle(axis, angle))
 }
 
-/// Rotation about X, in degrees, at the centre of the demonstration motion.
-/// Positive values raise the controller's front edge.
-const DEMO_REST_PITCH_DEG: f64 = -30.0;
+/// Rotation about the device X axis, in degrees, at the centre of the
+/// demonstration motion. Positive values raise the front edge, which turns
+/// the face toward the player. This is a -45° tilt when tilting the face
+/// toward you is counted as negative.
+const DEMO_REST_PITCH_DEG: f64 = 45.0;
 
 /// Demonstration orientation at `time` seconds: the controller sways in
 /// heading, pitch and roll at unrelated rates around its rest pose, and
@@ -980,9 +982,9 @@ mod tests {
     }
 
     #[test]
-    fn demonstration_starts_pitched_minus_30_degrees_about_x() {
+    fn demonstration_starts_with_the_face_tilted_45_degrees_toward_the_player() {
         let start = demo_orientation(0.0);
-        let expected = Orientation::from_axis_angle([1.0, 0.0, 0.0], (-30f64).to_radians());
+        let expected = Orientation::from_axis_angle([1.0, 0.0, 0.0], 45f64.to_radians());
         for axis in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
             assert!(close(start.rotate(axis), expected.rotate(axis)));
         }
