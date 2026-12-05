@@ -871,7 +871,8 @@ followed by `on` or `off`.
 ![JoyShockRust profile editor showing the DualSense layout and keyboard bindings for Cross](docs/screenshots/editor-buttons.png)
 
 The [editor screenshot gallery](docs/EDITOR_SCREENSHOTS.md) also shows stick
-mapping, touchpad regions, gyro settings and the Advanced TOML view.
+mapping, touchpad regions, the 3D gyro space preview, gyro settings and the
+Advanced TOML view.
 
 Use the profile dropdown inside the editor to open a saved profile or
 choose **New profile**. Use **Save & Apply** to make a profile active.
