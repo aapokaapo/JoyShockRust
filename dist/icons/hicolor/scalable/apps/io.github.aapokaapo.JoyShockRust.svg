@@ -10,28 +10,12 @@
       <stop offset="1" stop-color="#e4e0dc"/>
     </linearGradient>
   </defs>
-  <!-- Base: rounded square with a darker lower edge for depth -->
   <rect x="8" y="12" width="112" height="108" rx="24" fill="#8f3a10"/>
   <rect x="8" y="8" width="112" height="106" rx="24" fill="url(#base)"/>
-  <!-- Gyro motion arc with arrowhead -->
-  <path d="M 30,46 A 40,40 0 0 1 98,46" fill="none" stroke="#fff3e6" stroke-width="6" stroke-linecap="round" opacity="0.9"/>
-  <path d="M 104,36 L 101,53 L 88,43 Z" fill="#fff3e6" opacity="0.9"/>
-  <!-- Gamepad shadow -->
-  <path transform="translate(0,4)" fill="#7a300c" opacity="0.35" d="M 42,56 L 86,56 C 98,56 104,62 107,72 L 112,90 C 115,101 108,108 100,108 C 94,108 90,104 86,98 L 82,92 L 46,92 L 42,98 C 38,104 34,108 28,108 C 20,108 13,101 16,90 L 21,72 C 24,62 30,56 42,56 Z"/>
-  <!-- Gamepad body -->
-  <path fill="url(#pad)" d="M 42,56 L 86,56 C 98,56 104,62 107,72 L 112,90 C 115,101 108,108 100,108 C 94,108 90,104 86,98 L 82,92 L 46,92 L 42,98 C 38,104 34,108 28,108 C 20,108 13,101 16,90 L 21,72 C 24,62 30,56 42,56 Z"/>
-  <!-- D-pad -->
-  <path fill="#3d3846" d="M 32,64 h 6 v 7 h 7 v 6 h -7 v 7 h -6 v -7 h -7 v -6 h 7 Z"/>
-  <!-- Face buttons -->
-  <circle cx="94" cy="65" r="3.6" fill="#3d3846"/>
-  <circle cx="101" cy="74" r="3.6" fill="#3d3846"/>
-  <circle cx="94" cy="83" r="3.6" fill="#3d3846"/>
-  <circle cx="87" cy="74" r="3.6" fill="#3d3846"/>
-  <!-- Sticks -->
-  <circle cx="52" cy="84" r="7" fill="#5e5c64"/>
-  <circle cx="52" cy="84" r="4" fill="#3d3846"/>
-  <circle cx="76" cy="84" r="7" fill="#5e5c64"/>
-  <circle cx="76" cy="84" r="4" fill="#3d3846"/>
-  <!-- Status light in the rust accent -->
-  <rect x="56" y="63" width="16" height="4" rx="2" fill="#e66a2c"/>
+  <!-- The same gamepad and bolt silhouette as the symbolic tray icon -->
+  <g transform="translate(16,12) scale(6)">
+    <path fill="#7a300c" opacity="0.35" transform="translate(0,0.6)" d="M 4.5,3 H 11.5 C 13,3 13.8,3.8 14.2,5 L 15.6,10.8 C 16,12.6 14.9,14 13.5,14 C 12.6,14 12,13.4 11.5,12.6 L 11,11.8 H 5 L 4.5,12.6 C 4,13.4 3.4,14 2.5,14 C 1.1,14 0,12.6 0.4,10.8 L 1.8,5 C 2.2,3.8 3,3 4.5,3 Z"/>
+    <path fill="url(#pad)" d="M 4.5,3 H 11.5 C 13,3 13.8,3.8 14.2,5 L 15.6,10.8 C 16,12.6 14.9,14 13.5,14 C 12.6,14 12,13.4 11.5,12.6 L 11,11.8 H 5 L 4.5,12.6 C 4,13.4 3.4,14 2.5,14 C 1.1,14 0,12.6 0.4,10.8 L 1.8,5 C 2.2,3.8 3,3 4.5,3 Z"/>
+    <path fill="#e2591c" d="M 9.3,3.9 L 5.2,8.4 H 7.5 L 6.5,11.2 L 10.8,6.5 H 8.5 L 9.9,3.9 Z"/>
+  </g>
 </svg>
