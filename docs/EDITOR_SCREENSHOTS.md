@@ -13,10 +13,11 @@ to Space on tap and Left Shift on hold. [DualSense SVG](../crates/joyshockrust-e
 
 ## Analog triggers
 
-Select L2 or R2 to adjust the pull and release points, assign one action
-to each stage, and configure the physical resistance.
+Select L2 or R2 to set the travel limit and the pull and release points,
+assign one action to each stage, and configure the physical resistance.
+The travel chart shows the live pull against each stage.
 
-![L2 inspector showing the partial and full pull settings with adaptive resistance](screenshots/editor-analog-trigger.png)
+![L2 inspector showing the trigger travel settings, the live travel chart at 60 percent, and the full and partial pull outputs](screenshots/editor-analog-trigger.png)
 
 ## Sticks
 
@@ -36,13 +37,23 @@ number of rows or columns updates the grid immediately.
 
 ![Touchpad tab showing two finger positions on a DualSense-shaped pad with a two-by-two grid and upper controller outline](screenshots/editor-touchpad.png)
 
+## Gyro space
+
+Choose which controller rotation aims sideways. The 3D controller model
+shows the sideways and vertical aim axes for the selected space, and the
+mouse panel traces the movement that rotation produces. Without a
+connected controller, the model plays a demonstration motion that starts
+with its face tilted toward the player.
+
+![Gyro tab showing Player Turn aim mode, the 3D controller model with its aim axes, and the mouse movement trace](screenshots/editor-gyro-space.png)
+
 ## Gyro
 
-Choose the aim mode and activation, view the calibrated IMU readings, and
+View the calibrated IMU readings, choose when gyro aiming is active, and
 adjust horizontal and vertical sensitivity. The three angular velocity
 sliders show signed movement with zero at the center.
 
-![Gyro tab showing negative X, centered Y and positive Z angular velocity, with aim mode and activation controls](screenshots/editor-gyro.png)
+![Gyro tab showing negative X, centered Y and positive Z angular velocity, with activation and sensitivity controls](screenshots/editor-gyro.png)
 
 ## Gyro response
 
