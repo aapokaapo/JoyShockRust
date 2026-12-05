@@ -855,6 +855,11 @@ icon cache, because a stale `icon-theme.cache` there hides new icons.
 [Icon Theme Specification](https://specifications.freedesktop.org/icon-theme-spec/latest/)
 · [GNOME app icon guidelines](https://developer.gnome.org/hig/guidelines/app-icons.html)
 
+2026-12-05. The app and tray icons share one silhouette: a solid gamepad
+with a lightning bolt cut out of it. The first design's D-pad, buttons and
+thin gyro arc were unreadable at the 16 to 22 px tray size. The symbolic
+icon is a single filled path, so it follows the panel's text color.
+
 The running profile editor uses the desktop entry's application ID
 so Wayland shells can associate its window with the installed icon.
 [XDG Shell application ID](https://wayland.app/protocols/xdg-shell#xdg_toplevel:request:set_app_id)
