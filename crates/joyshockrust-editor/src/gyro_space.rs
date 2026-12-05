@@ -149,7 +149,7 @@ pub fn group(
         if area.settings().is_gtk_enable_animations() {
             started.elapsed().as_secs_f64()
         } else {
-            1.2
+            0.0
         }
     };
     area.set_draw_func({
@@ -439,11 +439,16 @@ fn level_from_gravity(accel_g: Vec3) -> Option<Orientation> {
     Some(Orientation::from_axis_angle(axis, angle))
 }
 
+/// Rotation about X, in degrees, at the centre of the demonstration motion.
+/// Positive values raise the controller's front edge.
+const DEMO_REST_PITCH_DEG: f64 = -30.0;
+
 /// Demonstration orientation at `time` seconds: the controller sways in
-/// heading, pitch and roll at unrelated rates.
+/// heading, pitch and roll at unrelated rates around its rest pose, and
+/// starts exactly at the rest pose.
 fn demo_orientation(time: f64) -> Orientation {
     let heading = (28.0 * (time * 0.45).sin()).to_radians();
-    let pitch = (25.0 + 30.0 * (time * 0.55).sin()).to_radians();
+    let pitch = (DEMO_REST_PITCH_DEG + 30.0 * (time * 0.55).sin()).to_radians();
     let roll = (22.0 * (time * 0.37).sin()).to_radians();
     Orientation::from_axis_angle([0.0, 1.0, 0.0], heading)
         .then(Orientation::from_axis_angle([1.0, 0.0, 0.0], pitch))
@@ -614,10 +619,6 @@ fn add(a: Vec3, b: Vec3) -> Vec3 {
     std::array::from_fn(|i| a[i] + b[i])
 }
 
-fn sub(a: Vec3, b: Vec3) -> Vec3 {
-    std::array::from_fn(|i| a[i] - b[i])
-}
-
 fn scale(a: Vec3, s: f64) -> Vec3 {
     a.map(|v| v * s)
 }
@@ -641,10 +642,6 @@ fn unit(a: Vec3) -> Vec3 {
     } else {
         scale(a, 1.0 / length)
     }
-}
-
-fn mix(a: Vec3, b: Vec3, t: f64) -> Vec3 {
-    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
 /// What to draw for one gyro space, in world coordinates.
@@ -706,128 +703,6 @@ fn axes(mode: AimMode, device: [Vec3; 3]) -> Axes {
     }
 }
 
-/// One flat polygon of the controller model, in device coordinates.
-struct Face {
-    points: Vec<Vec3>,
-    /// How far the shade moves from the background toward the foreground.
-    ink: f64,
-}
-
-/// Generic gamepad outline seen from above: x right, z toward the player.
-/// Only the right half is listed; the left half mirrors it.
-const OUTLINE: [(f64, f64); 13] = [
-    (0.0, -0.42),
-    (0.52, -0.42),
-    (0.76, -0.37),
-    (0.91, -0.22),
-    (1.0, 0.02),
-    (1.06, 0.34),
-    (1.04, 0.62),
-    (0.94, 0.8),
-    (0.79, 0.84),
-    (0.66, 0.72),
-    (0.52, 0.44),
-    (0.3, 0.32),
-    (0.0, 0.32),
-];
-const HALF_THICKNESS: f64 = 0.13;
-
-fn outline() -> Vec<(f64, f64)> {
-    let right = &OUTLINE[..OUTLINE.len() - 1];
-    let mut points: Vec<_> = right.to_vec();
-    // Mirror the half outline, sharing the points on the centre line.
-    points.extend(OUTLINE[1..].iter().rev().map(|&(x, z)| (-x, z)));
-    points
-}
-
-/// A closed prism from a top-view polygon between heights `bottom` and `top`.
-fn prism(polygon: &[(f64, f64)], bottom: f64, top: f64, ink: f64, faces: &mut Vec<Face>) {
-    let at = |&(x, z): &(f64, f64), y| [x, y, z];
-    faces.push(Face {
-        points: polygon.iter().map(|p| at(p, top)).collect(),
-        ink,
-    });
-    faces.push(Face {
-        points: polygon.iter().rev().map(|p| at(p, bottom)).collect(),
-        ink,
-    });
-    for (index, a) in polygon.iter().enumerate() {
-        let b = &polygon[(index + 1) % polygon.len()];
-        faces.push(Face {
-            points: vec![at(a, top), at(b, top), at(b, bottom), at(a, bottom)],
-            ink,
-        });
-    }
-}
-
-fn circle(center: (f64, f64), radius: f64, sides: usize) -> Vec<(f64, f64)> {
-    (0..sides)
-        .map(|i| {
-            let angle = -TAU * i as f64 / sides as f64;
-            (
-                center.0 + radius * angle.cos(),
-                center.1 + radius * angle.sin(),
-            )
-        })
-        .collect()
-}
-
-fn rectangle(x: (f64, f64), z: (f64, f64)) -> Vec<(f64, f64)> {
-    vec![(x.0, z.0), (x.0, z.1), (x.1, z.1), (x.1, z.0)]
-}
-
-/// The controller model as closed solids, each a list of faces.
-fn controller_model() -> Vec<Vec<Face>> {
-    let top = HALF_THICKNESS;
-    let mut solids = Vec::new();
-    let mut solid = |polygon: Vec<(f64, f64)>, bottom, height, ink| {
-        let mut faces = Vec::new();
-        prism(&polygon, bottom, height, ink, &mut faces);
-        solids.push(faces);
-    };
-    // Faces are wound clockwise from above so their normals point outward.
-    let mut body = outline();
-    body.reverse();
-    solid(body, -top, top, 0.16);
-    solid(
-        rectangle((-0.3, 0.3), (-0.4, -0.06)),
-        top - 0.01,
-        top + 0.02,
-        0.3,
-    );
-    for x in [-0.36, 0.36] {
-        solid(circle((x, 0.16), 0.13, 14), top - 0.01, top + 0.035, 0.42);
-        solid(circle((x, 0.16), 0.08, 12), top, top + 0.11, 0.62);
-    }
-    for (dx, dz) in [(0.0, -0.1), (0.0, 0.1), (-0.1, 0.0), (0.1, 0.0)] {
-        solid(
-            circle((0.7 + dx, -0.14 + dz), 0.045, 8),
-            top - 0.01,
-            top + 0.035,
-            0.6,
-        );
-        solid(
-            rectangle(
-                (-0.7 + dx - 0.04, -0.7 + dx + 0.04),
-                (-0.14 + dz - 0.04, -0.14 + dz + 0.04),
-            ),
-            top - 0.01,
-            top + 0.03,
-            0.6,
-        );
-    }
-    for x in [-0.62, 0.62] {
-        // Shoulder triggers on the far edge.
-        solid(
-            rectangle((x - 0.17, x + 0.17), (-0.5, -0.36)),
-            0.0,
-            top + 0.06,
-            0.48,
-        );
-    }
-    solids
-}
-
 /// Draws the controller model, the world floor and the axes used by `mode`.
 /// `device` holds the controller's X, Y and Z axes in world space.
 pub fn draw(
@@ -886,48 +761,28 @@ pub fn draw(
         )
     };
     let light = unit([-0.4, 1.0, 0.7]);
-    let polygons = |faces: Vec<Face>| {
-        let mut polygons: Vec<(f64, Vec<Vec3>, Vec3)> = Vec::new();
-        for face in faces {
-            let points: Vec<_> = face.points.iter().map(|&p| world(p)).collect();
-            let normal = unit(cross(sub(points[1], points[0]), sub(points[2], points[0])));
-            if dot(normal, camera) <= 0.0 {
-                continue;
-            }
-            let lit = dot(normal, light).max(0.0);
-            let shade = mix(colors.bg, colors.fg, face.ink + 0.28 * (1.0 - lit));
-            let depth = points.iter().map(|&p| view(p).2).sum::<f64>() / points.len() as f64;
-            polygons.push((depth, points, shade));
-        }
-        polygons.sort_by(|a, b| a.0.total_cmp(&b.0));
-        polygons
-    };
-    let mut solids = controller_model().into_iter();
-    let body = polygons(solids.next().expect("controller body"));
-    // Every other part sits on the top face, so it is in front of the body
-    // exactly when the top face is visible.
-    let mut parts: Vec<_> = solids.flat_map(polygons).collect();
-    parts.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let top_visible = dot(up_axis, camera) > 0.0;
-    let ordered: Vec<_> = if top_visible {
-        body.iter().chain(&parts).collect()
-    } else {
-        parts.iter().chain(&body).collect()
-    };
-    cr.set_line_width(0.8);
-    cr.set_line_join(gtk::cairo::LineJoin::Round);
-    for (_, points, shade) in ordered {
-        let start = point(points[0]);
-        cr.move_to(start.0, start.1);
-        for &corner in &points[1..] {
-            let (x, y) = point(corner);
-            cr.line_to(x, y);
-        }
-        cr.close_path();
-        source(*shade, 1.0);
-        let _ = cr.fill_preserve();
-        source(colors.fg, 0.28);
-        let _ = cr.stroke();
+    // Rasterise at twice the resolution and scale down for smooth edges.
+    let supersample = 2.0;
+    let pixels = |length: f64| (length * supersample).ceil().max(1.0) as i32;
+    if let Some(model) = crate::controller_mesh::rasterise(
+        crate::controller_mesh::controller(),
+        pixels(width),
+        pixels(height),
+        world,
+        |p| {
+            let (x, y, depth) = view(p);
+            (x * supersample, y * supersample, depth)
+        },
+        camera,
+        light,
+        [colors.fg, colors.bg],
+    ) {
+        let _ = cr.save();
+        cr.scale(1.0 / supersample, 1.0 / supersample);
+        let _ = cr.set_source_surface(&model, 0.0, 0.0);
+        cr.source().set_filter(gtk::cairo::Filter::Good);
+        let _ = cr.paint();
+        let _ = cr.restore();
     }
 
     let arrow = |from: Vec3, to: Vec3, rgb: Vec3, width: f64| {
@@ -1125,6 +980,15 @@ mod tests {
     }
 
     #[test]
+    fn demonstration_starts_pitched_minus_30_degrees_about_x() {
+        let start = demo_orientation(0.0);
+        let expected = Orientation::from_axis_angle([1.0, 0.0, 0.0], (-30f64).to_radians());
+        for axis in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
+            assert!(close(start.rotate(axis), expected.rotate(axis)));
+        }
+    }
+
+    #[test]
     fn gyro_turns_the_model_and_gravity_corrects_tilt() {
         let mut pose = Pose::default();
         let start = Instant::now();
@@ -1229,6 +1093,51 @@ mod tests {
             3.0,
         );
         assert!(trace.points.len() <= 1);
+    }
+
+    /// Renders the model from several sides to `GYRO_SPACE_RENDER_DIR`.
+    #[test]
+    #[ignore = "writes images for visual review"]
+    fn render_controller_views() {
+        let Some(dir) = std::env::var_os("GYRO_SPACE_RENDER_DIR") else {
+            return;
+        };
+        let colors = Colors {
+            fg: [0.15, 0.15, 0.18],
+            bg: [0.98, 0.98, 0.98],
+            turn: [0.21, 0.52, 0.89],
+            pitch: [0.90, 0.38, 0.0],
+        };
+        let x = |degrees: f64| Orientation::from_axis_angle([1.0, 0.0, 0.0], degrees.to_radians());
+        let y = |degrees: f64| Orientation::from_axis_angle([0.0, 1.0, 0.0], degrees.to_radians());
+        let z = |degrees: f64| Orientation::from_axis_angle([0.0, 0.0, 1.0], degrees.to_radians());
+        let views = [
+            ("a-level", Orientation::default()),
+            ("b-upside-down", z(180.0)),
+            ("c-top-to-player", x(80.0)),
+            ("d-bottom-to-player", x(-80.0)),
+            ("e-facing-player", y(180.0)),
+            ("f-on-side", z(90.0)),
+            ("g-tilted-back", y(150.0).then(x(-30.0))),
+            ("h-from-below", x(-150.0)),
+        ];
+        for (name, orientation) in views {
+            let mut surface =
+                gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 320, 260).unwrap();
+            {
+                let cr = gtk::cairo::Context::new(&surface).unwrap();
+                cr.set_source_rgb(0.98, 0.98, 0.98);
+                cr.paint().unwrap();
+                draw(&cr, 320.0, 260.0, AimMode::Gyro, orientation.axes(), colors);
+            }
+            surface.flush();
+            let data = surface.data().unwrap().to_vec();
+            std::fs::write(
+                std::path::Path::new(&dir).join(format!("{name}.bgra")),
+                data,
+            )
+            .unwrap();
+        }
     }
 
     /// Renders every mode to `GYRO_SPACE_RENDER_DIR` as raw BGRA images.

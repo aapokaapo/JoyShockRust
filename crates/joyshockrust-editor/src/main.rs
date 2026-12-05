@@ -11,6 +11,7 @@ mod calibration;
 mod calibration_navigation;
 mod controller;
 mod controller_input;
+mod controller_mesh;
 mod flick_preview;
 mod gyro_activation;
 mod gyro_space;

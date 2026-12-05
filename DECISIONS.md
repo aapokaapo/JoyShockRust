@@ -952,7 +952,12 @@ projects onto the horizontal axis in the controller's yaw-roll plane.
 Pitch uses the device X axis in local and player space and the horizontal
 X projection in world space. Gravity modes fall back to the matching
 local axis until gravity is known. The editor shows a description and a
-shaded 3D controller model with each space's axes. The model follows the
+shaded 3D controller model with each space's axes. The model is a
+rounded loft of a generic gamepad outline with deeper grips, sticks,
+buttons, a touchpad and triggers. Cairo cannot sort a concave mesh
+correctly, so the editor rasterises the triangles into an image with a
+per-pixel depth test at twice the panel resolution and paints it scaled
+down. The model follows the
 bridge's live calibrated IMU preview: gyro rates rotate it, the
 accelerometer pulls its tilt toward gravity with a 0.4 s time constant,
 and its heading recentres over about 3 s because there is no magnetometer.
